@@ -16,6 +16,7 @@
 #include "ui/page_wifi.h"
 #include "ui/ui_porting.h"
 #include "ui/ui_style.h"
+#include "ui/ui_theme.h"
 #include "util/sdcard.h"
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -108,80 +109,69 @@ LV_IMG_DECLARE(img_sdcard);
 LV_IMG_DECLARE(img_noSdcard);
 LV_IMG_DECLARE(img_wifi);
 
+// A thin vertical divider between status items.
+static void statusbar_divider(lv_obj_t *parent) {
+    lv_obj_t *d = lv_obj_create(parent);
+    lv_obj_remove_style_all(d);
+    lv_obj_set_size(d, 1, THEME_STATUS_H / 2 - 6);
+    lv_obj_set_style_bg_color(d, THEME_WHITE, 0);
+    lv_obj_set_style_bg_opa(d, (lv_opa_t)41, 0);
+}
+
 int statusbar_init(void) {
     char buf[128];
 
-    lv_coord_t *col_dsc = UI_STATUS_BAR_COLS();
-    lv_coord_t *row_dsc = UI_STATUS_BAR_ROWS();
-
-    /*Create a container with grid*/
+    // A pill centered at the top of the screen, sized to its contents:
+    // source | ELRS  Wi-Fi  SD | battery
     lv_obj_t *cont = lv_obj_create(lv_scr_act());
-    lv_obj_set_size(cont, DRAW_HOR_RES_FHD, img_logo.header.h);
-    lv_obj_set_pos(cont, 0, 0);
-    lv_obj_set_layout(cont, LV_LAYOUT_GRID);
+    lv_obj_set_size(cont, LV_SIZE_CONTENT, THEME_STATUS_H);
+    lv_obj_align(cont, LV_ALIGN_TOP_MID, 0, THEME_STATUS_Y);
     lv_obj_clear_flag(cont, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_hor(cont, THEME_STATUS_PAD_X, 0);
+    lv_obj_set_style_pad_ver(cont, 0, 0);
+    lv_obj_set_style_pad_column(cont, THEME_STATUS_GAP, 0);
+    lv_obj_set_style_radius(cont, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(cont, THEME_PANEL, 0);
+    lv_obj_set_style_bg_opa(cont, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(cont, 1, 0);
+    lv_obj_set_style_border_color(cont, THEME_WHITE, 0);
+    lv_obj_set_style_border_opa(cont, THEME_BORDER_OPA, 0);
 
-    lv_obj_set_style_bg_color(cont, lv_color_make(19, 19, 19), 0);
-    lv_obj_set_style_border_width(cont, 0, 0);
-    lv_obj_set_style_radius(cont, 0, 0);
-    lv_obj_set_style_pad_row(cont, 0, 0);
-    lv_obj_set_style_pad_column(cont, 0, 0);
-
-    lv_obj_set_style_grid_column_dsc_array(cont, col_dsc, 0);
-    lv_obj_set_style_grid_row_dsc_array(cont, row_dsc, 0);
-
-    lv_obj_t *img0 = lv_img_create(cont);
-    lv_img_set_src(img0, &img_logo);
-    lv_obj_set_size(img0, img_logo.header.w, img_logo.header.h);
-    lv_obj_set_grid_cell(img0, LV_GRID_ALIGN_CENTER, 0, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
+    // The SD card icon is kept for statubar_update but not shown.
     img_sdc = lv_img_create(cont);
     lv_img_set_src(img_sdc, &img_sdcard);
-    lv_obj_set_size(img_sdc, img_sdcard.header.w, img_sdcard.header.h);
-    lv_obj_set_grid_cell(img_sdc, LV_GRID_ALIGN_CENTER, 1, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
-    lv_obj_t *img2 = lv_img_create(cont);
-    lv_img_set_src(img2, &img_ic);
-    lv_obj_set_size(img2, img_ic.header.w, img_ic.header.h);
-    lv_obj_set_grid_cell(img2, LV_GRID_ALIGN_CENTER, 3, 1,
-                         LV_GRID_ALIGN_CENTER, 0, 1);
-
-    if (g_setting.has_all_features) {
-        lv_obj_t *img3 = lv_img_create(cont);
-        lv_img_set_src(img3, &img_esp);
-        lv_obj_set_size(img3, img_esp.header.w, img_esp.header.h);
-        lv_obj_set_grid_cell(img3, LV_GRID_ALIGN_CENTER, 5, 1,
-                             LV_GRID_ALIGN_CENTER, 0, 1);
-
-        lv_obj_t *img4 = lv_img_create(cont);
-        lv_img_set_src(img4, &img_wifi);
-        lv_obj_set_size(img4, img_wifi.header.w, img_wifi.header.h);
-        lv_obj_set_grid_cell(img4, LV_GRID_ALIGN_CENTER, 7, 1,
-                             LV_GRID_ALIGN_CENTER, 0, 1);
-    }
-
-    img_battery = lv_img_create(cont);
-    lv_img_set_src(img_battery, &img_bat);
-    lv_obj_set_size(img_battery, img_bat.header.w, img_bat.header.h);
-    lv_obj_set_grid_cell(img_battery, LV_GRID_ALIGN_CENTER, (g_setting.has_all_features ? 9 : 5), 1, LV_GRID_ALIGN_CENTER, 0, 1);
+    lv_obj_add_flag(img_sdc, LV_OBJ_FLAG_HIDDEN);
 
     for (int i = 0; i < STS_TOTAL; ++i) {
         label[i] = lv_label_create(cont);
-        lv_obj_set_width(label[i], UI_STATUS_BAR_LABEL_WIDTH()); /*Set smaller width to make the lines wrap*/
-        lv_obj_set_style_text_align(label[i], LV_TEXT_ALIGN_LEFT, 0);
-        lv_obj_set_style_text_color(label[i], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-        lv_obj_set_style_text_font(label[i], UI_MENU_ENTRY_FONT, 0);
-
-        if (i == STS_SDCARD) {
-            lv_label_set_long_mode(label[i], LV_LABEL_LONG_SCROLL_CIRCULAR);
-        } else {
-            lv_label_set_long_mode(label[i], LV_LABEL_LONG_DOT); /*Break the long lines*/
-        }
-
-        lv_obj_set_grid_cell(label[i], LV_GRID_ALIGN_CENTER, ((i + 1) * 2), 1, LV_GRID_ALIGN_CENTER, 0, 1);
+        lv_obj_set_style_text_color(label[i], THEME_WHITE, 0);
+        lv_obj_set_style_text_font(label[i], THEME_FONT_STATUS, 0);
+        lv_label_set_long_mode(label[i], LV_LABEL_LONG_CLIP);
     }
+
+    // Order inside the pill: source | ELRS  Wi-Fi  SD | battery. Each
+    // move_foreground puts the item last, so this builds the order left to right.
+    lv_obj_move_foreground(label[STS_SOURCE]);
+    statusbar_divider(cont);
+    if (g_setting.has_all_features) {
+        lv_obj_move_foreground(label[STS_ELRS]);
+        lv_obj_move_foreground(label[STS_WIFI]);
+    }
+    lv_obj_move_foreground(label[STS_SDCARD]);
+    statusbar_divider(cont);
+
+    // Battery: icon then voltage, kept together so the warning blink reads as one.
+    lv_obj_t *batt = lv_obj_create(cont);
+    lv_obj_remove_style_all(batt);
+    lv_obj_set_size(batt, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(batt, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(batt, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(batt, 8, 0);
+    img_battery = lv_img_create(batt);
+    lv_img_set_src(img_battery, &img_bat);
+    lv_obj_set_parent(label[STS_BATT], batt);
 
     snprintf(buf, sizeof(buf), "%s", _lang("Detecting"));
 
