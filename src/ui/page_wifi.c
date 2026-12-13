@@ -358,6 +358,14 @@ static void page_wifi_update_settings() {
         }
 
         if (g_setting.wifi.ssh) {
+            // The root home folder does not survive a reboot, so SSH keys
+            // live on the SD card as /mnt/extsd/authorized_keys and are
+            // installed here each time SSH starts. Dropbear ignores keys
+            // when the home or .ssh folder is writable by others.
+            system_exec("if [ -s /mnt/extsd/authorized_keys ]; then "
+                        "mkdir -p /root/.ssh && chmod go-w /root && chmod 700 /root/.ssh && "
+                        "cp -f /mnt/extsd/authorized_keys /root/.ssh/authorized_keys && "
+                        "chmod 600 /root/.ssh/authorized_keys; fi");
             system_exec("dropbear");
         }
     }
