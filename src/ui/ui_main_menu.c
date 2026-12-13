@@ -38,6 +38,7 @@
 #include "ui/ui_keyboard.h"
 #include "ui/ui_porting.h"
 #include "ui/ui_style.h"
+#include "ui/ui_theme.h"
 
 LV_IMG_DECLARE(img_arrow);
 
@@ -45,6 +46,7 @@ progress_bar_t progress_bar;
 
 static lv_obj_t *menu;
 static lv_obj_t *root_page;
+static lv_obj_t *sidebar_section; // holds one entry per page, in page_packs order
 
 /**
  * To contain all menu pages.
@@ -230,7 +232,7 @@ void menu_nav(uint8_t key) {
         if (selected >= page_packs_count)
             selected -= page_packs_count;
     }
-    lv_obj_t *entry = lv_obj_get_child(lv_obj_get_child(lv_menu_get_cur_sidebar_page(menu), 0), selected);
+    lv_obj_t *entry = lv_obj_get_child(sidebar_section, selected);
     lv_event_send(entry, LV_EVENT_CLICKED, NULL);
     // The sidebar holds more entries than fit the BoxPro screen; keep the
     // selected entry visible (the sidebar is scrollable but nothing else
@@ -277,19 +279,32 @@ static void main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_pack_
 
     pp->page = pp->create(menu, &pp->p_arr);
 
+    // One sidebar entry: a rounded row that lights up when its page is shown.
     lv_obj_t *cont = lv_menu_cont_create(section);
+    lv_obj_set_size(cont, LV_PCT(100), THEME_SIDEBAR_ROW_H);
+    lv_obj_set_style_pad_hor(cont, 16, 0);
+    lv_obj_set_style_pad_ver(cont, 0, 0);
+    lv_obj_set_style_radius(cont, THEME_SIDEBAR_RADIUS, 0);
+    lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(cont, THEME_WHITE, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(cont, THEME_WHITE, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_PRESSED);
 
     pp->label = lv_label_create(cont);
     lv_label_set_text(pp->label, _lang(pp->name));
-    lv_obj_set_style_text_font(pp->label, UI_MENU_ENTRY_FONT, 0);
-    lv_obj_set_style_text_color(pp->label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-    lv_label_set_long_mode(pp->label, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_style_text_font(pp->label, THEME_FONT_BODY_EMPH, 0);
+    lv_obj_set_style_text_color(pp->label, THEME_WHITE, 0);
+    lv_obj_set_flex_grow(pp->label, 1);
+    lv_label_set_long_mode(pp->label, LV_LABEL_LONG_DOT);
 
-    pp->icon = lv_img_create(cont);
-    lv_img_set_src(pp->icon, &img_arrow);
+    // Chevron shown while the page has focus (replaces the red arrow).
+    pp->icon = lv_label_create(cont);
+    lv_label_set_text(pp->icon, LV_SYMBOL_RIGHT);
+    lv_obj_set_style_text_font(pp->icon, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(pp->icon, THEME_ACCENT, 0);
     lv_obj_add_flag(pp->icon, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_set_style_text_font(cont, UI_MENU_ENTRY_FONT, 0);
     lv_menu_set_load_page_event(menu, cont, pp->page);
 
     if (pp->on_created) {
@@ -340,19 +355,35 @@ void main_menu_init(void) {
 #endif
     page_packs[page_packs_count++] = &pp_sleep;
 
+    lv_obj_set_style_bg_color(lv_scr_act(), THEME_BACKDROP, 0);
+
+    // A rounded panel floating over a dark backdrop.
     menu = lv_menu_create(lv_scr_act());
     lv_obj_clear_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
-
-    lv_obj_set_style_bg_color(menu, lv_color_make(32, 32, 32), 0);
-    lv_obj_set_style_border_width(menu, 2, 0);
-    lv_obj_set_style_border_color(menu, lv_color_make(255, 0, 0), 0);
-    lv_obj_set_style_border_side(menu, LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT, 0);
-    lv_obj_set_size(menu, UI_MENU_SIZE);
-    lv_obj_set_pos(menu, UI_MENU_POSITION);
+    lv_obj_set_style_bg_color(menu, THEME_PANEL, 0);
+    lv_obj_set_style_bg_opa(menu, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(menu, THEME_PANEL_RADIUS, 0);
+    lv_obj_set_style_clip_corner(menu, true, 0);
+    lv_obj_set_style_border_width(menu, 1, 0);
+    lv_obj_set_style_border_color(menu, THEME_WHITE, 0);
+    lv_obj_set_style_border_opa(menu, THEME_BORDER_OPA, 0);
+    lv_obj_set_size(menu, THEME_PANEL_W, THEME_PANEL_H);
+    lv_obj_align(menu, LV_ALIGN_TOP_MID, 0, THEME_PANEL_Y);
 
     root_page = lv_menu_page_create(menu, "aaa");
 
+    // Sidebar title above the entries.
+    lv_obj_t *title = lv_label_create(root_page);
+    lv_label_set_text(title, _lang("Settings"));
+    lv_obj_set_style_text_font(title, THEME_FONT_TITLE, 0);
+    lv_obj_set_style_text_color(title, THEME_WHITE, 0);
+    lv_obj_set_width(title, LV_PCT(100));
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_style_pad_left(title, 16, 0);
+    lv_obj_set_style_pad_bottom(title, THEME_TITLE_GAP, 0);
+
     lv_obj_t *section = lv_menu_section_create(root_page);
+    sidebar_section = section;
 
     for (uint32_t i = 0; i < page_packs_count; i++) {
         main_menu_create_entry(menu, section, page_packs[i]);
@@ -364,24 +395,43 @@ void main_menu_init(void) {
     // Resort based on priority
     qsort(post_bootup_actions, post_bootup_actions_count, sizeof(post_bootup_actions[0]), post_bootup_actions_cmp);
 
-    lv_obj_add_style(section, &style_rootmenu, LV_PART_MAIN);
-    lv_obj_set_size(section, UI_MENU_ROOT_SIZE);
-    lv_obj_set_pos(section, 0, 0);
+    // The entry list scrolls under the fixed title.
+    lv_obj_set_style_bg_opa(section, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(section, 0, 0);
+    lv_obj_set_style_radius(section, 0, 0);
+    lv_obj_set_style_pad_all(section, 0, 0);
+    lv_obj_set_style_pad_row(section, THEME_SIDEBAR_GAP, 0);
+    lv_obj_set_flex_flow(section, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_width(section, LV_PCT(100));
+    lv_obj_set_flex_grow(section, 1);
+    lv_obj_set_scrollbar_mode(section, LV_SCROLLBAR_MODE_OFF);
 
-    lv_obj_set_size(root_page, UI_MENU_ROOT_SIZE);
-    lv_obj_set_pos(root_page, 0, 0);
-    lv_obj_set_style_border_width(root_page, 0, 0);
+    lv_obj_set_size(root_page, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_opa(root_page, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_hor(root_page, THEME_SIDEBAR_PAD_X, 0);
+    lv_obj_set_style_pad_ver(root_page, THEME_SIDEBAR_PAD_Y, 0);
+    lv_obj_set_style_pad_row(root_page, 0, 0);
+    lv_obj_set_style_border_width(root_page, 1, 0);
+    lv_obj_set_style_border_side(root_page, LV_BORDER_SIDE_RIGHT, 0);
+    lv_obj_set_style_border_color(root_page, THEME_WHITE, 0);
+    lv_obj_set_style_border_opa(root_page, THEME_HAIRLINE_OPA, 0);
     lv_obj_set_style_radius(root_page, 0, 0);
+    lv_obj_set_flex_flow(root_page, LV_FLEX_FLOW_COLUMN);
+    lv_obj_clear_flag(root_page, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_menu_set_sidebar_page(menu, root_page);
-    lv_event_send(lv_obj_get_child(lv_obj_get_child(lv_menu_get_cur_sidebar_page(menu), 0), 0), LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(lv_menu_get_sidebar_header(menu), LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(lv_menu_get_cur_sidebar_page(menu), LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(root_page, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(lv_menu_get_cur_sidebar_page(menu), LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(lv_menu_get_main_header(menu), LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(((lv_menu_t *)menu)->main, LV_OPA_TRANSP, 0);
+    lv_obj_t *sidebar = ((lv_menu_t *)menu)->sidebar;
+    lv_obj_set_style_bg_opa(sidebar, LV_OPA_TRANSP, 0);
+    lv_obj_set_width(sidebar, THEME_SIDEBAR_W);
+    lv_obj_set_style_pad_all(sidebar, 0, 0);
+    lv_obj_set_scrollbar_mode(sidebar, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scrollbar_mode(lv_menu_get_cur_sidebar_page(menu), LV_SCROLLBAR_MODE_OFF);
+    lv_event_send(lv_obj_get_child(sidebar_section, 0), LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(section, LV_OBJ_FLAG_SCROLLABLE);
-    // Let the scroll run a little past the last entry so its descenders
-    // (the "p" in "Sleep Now") aren't clipped at the bottom edge.
-    lv_obj_set_style_pad_bottom(section, 16, 0);
 
     progress_bar.bar = lv_bar_create(lv_scr_act());
     lv_obj_set_size(progress_bar.bar, UI_MENU_PROG_BAR_SIZE);
