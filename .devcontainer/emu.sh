@@ -26,7 +26,8 @@ HDZ_TARGET="${HDZ_TARGET:-goggle}"
 case "$HDZ_TARGET" in
     goggle)  TARGET_FLAGS="-DHDZ_GOGGLE=ON -DHDZ_BOXPRO=OFF -DHDZ_GOGGLE2=OFF"; BUILD_SUFFIX="" ;;
     goggle2) TARGET_FLAGS="-DHDZ_GOGGLE=OFF -DHDZ_BOXPRO=OFF -DHDZ_GOGGLE2=ON"; BUILD_SUFFIX="_g2" ;;
-    *) echo "unknown HDZ_TARGET '$HDZ_TARGET' (expected: goggle, goggle2)"; exit 2 ;;
+    boxpro)  TARGET_FLAGS="-DHDZ_GOGGLE=OFF -DHDZ_BOXPRO=ON -DHDZ_GOGGLE2=OFF"; BUILD_SUFFIX="_boxpro" ;;
+    *) echo "unknown HDZ_TARGET '$HDZ_TARGET' (expected: goggle, goggle2, boxpro)"; exit 2 ;;
 esac
 BUILD_DIR="${BUILD_DIR:-$REPO_ROOT/build_emu_linux$BUILD_SUFFIX}"
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/emu-out}"
