@@ -76,15 +76,18 @@ static void update_note(void) {
     // Session stats: today's recorded flights from lumen/flights.csv.
     flight_stats_t today;
     flight_log_today(&today);
-    char stats[160];
+    char stats[320];
     if (today.flights == 0) {
         snprintf(stats, sizeof(stats), "Today: no flights recorded yet.");
     } else {
         char total[24], longest[24];
         flight_time(total, sizeof(total), today.seconds);
         flight_time(longest, sizeof(longest), today.longest);
-        snprintf(stats, sizeof(stats), "Today: %d flight%s, %s in the air, longest %s.",
-                 today.flights, today.flights == 1 ? "" : "s", total, longest);
+        int n = snprintf(stats, sizeof(stats), "Today: %d flight%s, %s in the air, longest %s.",
+                         today.flights, today.flights == 1 ? "" : "s", total, longest);
+        // the latest three, newest first
+        for (int i = 0; i < today.last_count && i < 3 && n > 0 && n < (int)sizeof(stats); i++)
+            n += snprintf(stats + n, sizeof(stats) - n, "%s%s", i ? "    " : "\n    ", today.last[i]);
     }
 
     const char *addr = dvr_web_address();

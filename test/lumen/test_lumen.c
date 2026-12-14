@@ -250,9 +250,22 @@ static void test_flights(void) {
     flight_stats_t st;
     flight_log_sum(f, "2026-12-14", &st);
     CHECK(st.flights == 2 && st.seconds == 423 && st.longest == 240);
+    CHECK(st.last_count == 2 && !strcmp(st.last[0], "16:00  4:00  L1") && !strcmp(st.last[1], "15:02  3:03  R1"));
     rewind(f);
     flight_log_sum(f, NULL, &st);
     CHECK(st.flights == 3 && st.seconds == 723 && st.longest == 300);
+    fclose(f);
+    // the quad's name when logged, newest five kept
+    f = tmpfile();
+    for (int i = 0; i < 6; i++)
+        fprintf(f, "2026-12-14 1%d:00:00,%d,R3,x.mp4%s\n", i, 60 + i, i == 5 ? ",5in Freestyle" : "");
+    fputs("2026-12-14 17:00:00,3725,F4,y.mp4,\n", f);
+    rewind(f);
+    flight_log_sum(f, "2026-12-14", &st);
+    CHECK(st.flights == 7 && st.last_count == FLIGHT_LAST_MAX);
+    CHECK(!strcmp(st.last[0], "17:00  1h 02m  F4"));
+    CHECK(!strcmp(st.last[1], "15:00  1:05  5in Freestyle"));
+    CHECK(!strcmp(st.last[4], "12:00  1:02  R3"));
     fclose(f);
     flight_log_sum(NULL, NULL, &st); // no log yet
     CHECK(st.flights == 0 && st.seconds == 0);

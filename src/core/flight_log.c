@@ -68,6 +68,28 @@ void flight_log_sum(FILE *f, const char *day, flight_stats_t *out) {
         out->seconds += s;
         if (s > out->longest)
             out->longest = s;
+        // fields after the seconds: channel, clip, quad
+        char who[24] = "";
+        char *f3 = strchr(end + 1, ','); // end of the channel
+        char *f4 = f3 ? strchr(f3 + 1, ',') : NULL;
+        const char *src = end + 1;
+        size_t len = f3 ? (size_t)(f3 - src) : strcspn(src, "\r\n");
+        if (f4 && f4[1] && f4[1] != '\n' && f4[1] != '\r') {
+            src = f4 + 1;
+            len = strcspn(src, ",\r\n");
+        }
+        snprintf(who, sizeof(who), "%.*s", (int)(len < sizeof(who) ? len : sizeof(who) - 1), src);
+        char d[24];
+        if (s >= 3600)
+            snprintf(d, sizeof(d), "%ldh %02ldm", s / 3600, s / 60 % 60);
+        else
+            snprintf(d, sizeof(d), "%ld:%02ld", s / 60, s % 60);
+        // shift down, newest at the top
+        int const keep = out->last_count < FLIGHT_LAST_MAX ? out->last_count : FLIGHT_LAST_MAX - 1;
+        memmove(out->last[1], out->last[0], (size_t)keep * sizeof(out->last[0]));
+        snprintf(out->last[0], sizeof(out->last[0]), "%.5s  %s  %s", line + 11, d, who);
+        if (out->last_count < FLIGHT_LAST_MAX)
+            out->last_count++;
     }
 }
 

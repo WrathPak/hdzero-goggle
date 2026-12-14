@@ -35,10 +35,16 @@ int clip_log_format(char *buf, size_t size, const char *clip, long seconds);
 // above none) to a 0-100 signal figure.
 int signal_score(int raw);
 
+#define FLIGHT_LAST_MAX 5
+
 typedef struct {
     int flights;
     long seconds;
     long longest;
+    // The newest flights first: "15:02  3:03  5in Freestyle" (the quad, or
+    // the channel when the flight had none).
+    char last[FLIGHT_LAST_MAX][56];
+    int last_count;
 } flight_stats_t;
 
 // Formats one log line (with newline) into buf. channel, clip and quad may be "".
