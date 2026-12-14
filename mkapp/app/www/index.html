@@ -336,6 +336,8 @@ function renderSettings(){
     pick('Display auto off',[['1 min',0],['3 min',1],['5 min',2],['7 min',3],['Never',4]],im.auto_off,v=>send('image.auto_off',v)));
   const r=s.record;
   $('s-record').replaceChildren(
+    item('Start and stop',seg([['Auto','0'],['Manual','1']],String(r.manual),v=>send('record.manual',v))),
+    ...(r.manual?[pick('Stop when video is lost',[['Never',0],['After 15 s',15],['After 30 s',30],['After 1 min',60],['After 2 min',120]],r.lost_stop,v=>send('record.lost_stop',v))]:[]),
     item('Format',seg([['MP4','mp4'],['TS','ts']],r.format,v=>send('record.format',v))),
     sw('Audio','record.audio',r.audio),
     sw('Record OSD','record.osd',r.osd),

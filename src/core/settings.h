@@ -119,6 +119,8 @@ typedef enum {
     SETTING_NAMING_ELRS
 } setting_record_naming_t;
 
+#define LOST_STOP_MAX 120 // longest manual-record stop after lost video, seconds
+
 typedef struct {
     bool mode_manual;
     bool format_ts;
@@ -135,6 +137,7 @@ typedef struct {
     uint8_t vbr_quality;
     uint8_t vbr_max_qp;
     uint8_t stop_delay_seconds; // auto record: grace period after signal loss before stopping (0 = off)
+    uint8_t lost_stop_seconds;  // manual record: stop after this long without video (0 = never)
     bool rolling;               // reclaim space by deleting the oldest clips instead of stopping when full
     char logo[64];              // pilot logo burned into recordings: a PNG in /lumen/logos on the SD card, "" = none
     uint8_t logo_corner;        // LOGO_CORNER_* in record/logo_file.h

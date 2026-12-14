@@ -151,6 +151,21 @@ static void check_source_signal(int vtmg_change) {
         g_setting.ht.alarm_on_video = is_valid;
     }
 
+    // Manual recording: optionally stop once the video has been gone for the
+    // user's chosen time, so a crashed quad doesn't fill the card.
+    if (g_setting.record.mode_manual) {
+        static time_t lost_since = 0;
+        if (!dvr_is_recording || is_valid || !g_setting.record.lost_stop_seconds) {
+            lost_since = 0;
+        } else if (!lost_since) {
+            lost_since = time(NULL);
+        } else if (difftime(time(NULL), lost_since) >= g_setting.record.lost_stop_seconds) {
+            lost_since = 0;
+            LOGI("No video for %ds, stopping manual recording", g_setting.record.lost_stop_seconds);
+            dvr_cmd(DVR_STOP);
+        }
+    }
+
     // exit if no SD card or not in video mode
     if (g_setting.record.mode_manual || (!g_sdcard_enable) || (g_app_state != APP_STATE_VIDEO))
         return;

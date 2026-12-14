@@ -97,6 +97,16 @@ static int apply_locked(const char *key, const char *value, const char **msg) {
             return -1;
         g_setting.record.naming = (setting_record_naming_t)v;
         ini_putl("record", "naming", v, SETTING_INI);
+    } else if (!strcmp(key, "record.manual")) {
+        if (!parse_bool(value, &b))
+            return -1;
+        g_setting.record.mode_manual = b;
+        settings_put_bool("record", "mode_manual", b);
+    } else if (!strcmp(key, "record.lost_stop")) {
+        if (!parse_int(value, 0, LOST_STOP_MAX, &v))
+            return -1;
+        g_setting.record.lost_stop_seconds = (uint8_t)v;
+        ini_putl("record", "lost_stop_seconds", v, SETTING_INI);
     } else if (!strcmp(key, "record.logo")) {
         if (value[0] && !logo_exists(value)) {
             *msg = "no such logo on the SD card";
@@ -338,9 +348,9 @@ static void write_state(void) {
     fprintf(f, ",\"hdz_band\":%d,\"hdz_ch\":%d,\"analog_ch\":%d,\"has_analog\":%d",
             (int)g_setting.source.hdzero_band, g_setting.scan.channel & 0x7F,
             (int)g_setting.source.analog_channel, has_analog);
-    fprintf(f, ",\"record\":{\"format\":\"%s\",\"audio\":%d,\"osd\":%d,\"rolling\":%d,\"naming\":%d,\"logo\":",
+    fprintf(f, ",\"record\":{\"format\":\"%s\",\"audio\":%d,\"osd\":%d,\"rolling\":%d,\"naming\":%d,\"manual\":%d,\"lost_stop\":%d,\"logo\":",
             g_setting.record.format_ts ? "ts" : "mp4", g_setting.record.audio, g_setting.record.osd, g_setting.record.rolling,
-            (int)g_setting.record.naming);
+            (int)g_setting.record.naming, (int)g_setting.record.mode_manual, (int)g_setting.record.lost_stop_seconds);
     json_str(f, g_setting.record.logo);
     fprintf(f, ",\"logo_corner\":%d,\"logo_size\":%d,\"logos\":[", g_setting.record.logo_corner, g_setting.record.logo_size);
     for (int i = 0; i < nlogos; i++) {

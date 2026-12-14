@@ -80,6 +80,7 @@ const setting_t g_setting_defaults = {
         .vbr_quality = 6,
         .vbr_max_qp = VBR_MAX_QP_RECOMMENDED,
         .stop_delay_seconds = 0,
+        .lost_stop_seconds = 0,
         .rolling = false,
         .logo = "",
         .logo_corner = 3, // bottom right
@@ -599,6 +600,9 @@ void settings_load(void) {
     g_setting.record.stop_delay_seconds = ini_getl("record", "stop_delay_seconds", g_setting_defaults.record.stop_delay_seconds, SETTING_INI);
     if (g_setting.record.stop_delay_seconds > 30)
         g_setting.record.stop_delay_seconds = 30;
+    g_setting.record.lost_stop_seconds = ini_getl("record", "lost_stop_seconds", g_setting_defaults.record.lost_stop_seconds, SETTING_INI);
+    if (g_setting.record.lost_stop_seconds > LOST_STOP_MAX)
+        g_setting.record.lost_stop_seconds = LOST_STOP_MAX;
     g_setting.record.rolling = settings_get_bool("record", "rolling", g_setting_defaults.record.rolling);
     ini_gets("record", "logo", g_setting_defaults.record.logo, g_setting.record.logo, sizeof(g_setting.record.logo), SETTING_INI);
     g_setting.record.logo_corner = ini_getl("record", "logo_corner", g_setting_defaults.record.logo_corner, SETTING_INI);
