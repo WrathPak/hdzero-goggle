@@ -53,6 +53,9 @@ k=*)
     key=${q%%&v=*}
     [ "$key" != "$q" ] || reply '{"ok":false,"error":"bad request"}'
     val=${q#*&v=}
+    # Browsers send ':' (clock times, OSD positions) as %3A; nothing else
+    # is decoded, so anything still escaped fails the check below.
+    case "$val" in *%3[Aa]*) val=$(printf '%s' "$val" | $BB sed 's/%3[Aa]/:/g') ;; esac
     case "$key" in "" | *[!a-z_.]*) reply '{"ok":false,"error":"bad key"}' ;; esac
     case "$val" in *[!A-Za-z0-9._:-]*) reply '{"ok":false,"error":"bad value"}' ;; esac
     [ ${#key} -le 32 ] && [ ${#val} -le 80 ] || reply '{"ok":false,"error":"too long"}'
