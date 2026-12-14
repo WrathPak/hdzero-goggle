@@ -1,5 +1,7 @@
 #include "page_record.h"
 
+#include "core/web_ctl.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -121,6 +123,31 @@ static void update_visibility() {
     lv_obj_add_flag(pp_record.p_arr.panel[ROW_NAMING_SCHEME], FLAG_SELECTABLE);
 }
 
+static void page_record_sync(void) {
+    btn_group_set_sel(&btn_group_record_mode, g_setting.record.mode_manual ? 1 : 0);
+    btn_group_set_sel(&btn_group_format, g_setting.record.format_ts ? 1 : 0);
+    btn_group_set_sel(&btn_group_bitrate_scale, bitrate_setting_to_btn(g_setting.record.bitrate_scale));
+    btn_group_set_sel(&btn_group_rate_control, g_setting.record.rc_mode);
+    update_vbr_quality_label();
+    update_vbr_max_qp_label();
+    btn_group_set_sel(&btn_group_record_osd, g_setting.record.osd ? 0 : 1);
+    btn_group_set_sel(&btn_group_file_naming, g_setting.record.naming);
+    btn_group_set_sel(&btn_group_rolling, g_setting.record.rolling ? 1 : 0);
+    update_stop_delay_label();
+
+    update_visibility();
+}
+
+// Settings changed from the phone page show up here too.
+static void page_record_on_update(uint32_t delta_ms) {
+    static uint32_t seen;
+    (void)delta_ms;
+    if (seen != g_web_settings_gen) {
+        seen = g_web_settings_gen;
+        page_record_sync();
+    }
+}
+
 static lv_obj_t *page_record_create(lv_obj_t *parent, panel_arr_t *arr) {
     char buf[256];
     lv_obj_t *page = lv_menu_page_create(parent, NULL);
@@ -184,18 +211,7 @@ static lv_obj_t *page_record_create(lv_obj_t *parent, panel_arr_t *arr) {
                          LV_GRID_ALIGN_START, ROW_RECORD_NOTE, 2);
     lv_obj_clear_flag(arr->panel[ROW_RECORD_NOTE], FLAG_SELECTABLE);
 
-    btn_group_set_sel(&btn_group_record_mode, g_setting.record.mode_manual ? 1 : 0);
-    btn_group_set_sel(&btn_group_format, g_setting.record.format_ts ? 1 : 0);
-    btn_group_set_sel(&btn_group_bitrate_scale, bitrate_setting_to_btn(g_setting.record.bitrate_scale));
-    btn_group_set_sel(&btn_group_rate_control, g_setting.record.rc_mode);
-    update_vbr_quality_label();
-    update_vbr_max_qp_label();
-    btn_group_set_sel(&btn_group_record_osd, g_setting.record.osd ? 0 : 1);
-    btn_group_set_sel(&btn_group_file_naming, g_setting.record.naming);
-    btn_group_set_sel(&btn_group_rolling, g_setting.record.rolling ? 1 : 0);
-    update_stop_delay_label();
-
-    update_visibility();
+    page_record_sync();
 
     return page;
 }
@@ -371,7 +387,7 @@ page_pack_t pp_record = {
     .enter = NULL,
     .exit = page_record_exit,
     .on_created = NULL,
-    .on_update = NULL,
+    .on_update = page_record_on_update,
     .on_roller = page_record_on_roller,
     .on_click = page_record_on_click,
     .on_right_button = NULL,

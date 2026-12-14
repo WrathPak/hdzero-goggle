@@ -6,8 +6,8 @@ CFLAGS ?= -std=gnu11 -Wall -Wextra -Wno-unused-parameter
 
 all: test_lumen mdns_serve
 
-test_lumen: test_lumen.c ../../src/record/logo_file.h ../../src/core/wifi_extra.c ../../src/core/wifi_extra.h ../../src/core/mdns.c ../../src/core/mdns.h
-	$(CC) $(CFLAGS) -DWIFI_EXTRA_NO_PATHS -DMDNS_NO_THREAD -I../../src test_lumen.c ../../src/core/wifi_extra.c ../../src/core/mdns.c -o $@
+test_lumen: test_lumen.c ../../src/core/flight_log.c ../../src/core/flight_log.h ../../src/record/logo_file.h ../../src/core/wifi_extra.c ../../src/core/wifi_extra.h ../../src/core/mdns.c ../../src/core/mdns.h
+	$(CC) $(CFLAGS) -DWIFI_EXTRA_NO_PATHS -DMDNS_NO_THREAD -DFLIGHT_LOG_NO_PATHS -I../../src test_lumen.c ../../src/core/flight_log.c ../../src/core/wifi_extra.c ../../src/core/mdns.c -o $@
 
 mdns_serve: mdns_serve.c ../../src/core/mdns.c ../../src/core/mdns.h
 	$(CC) $(CFLAGS) -I../../src mdns_serve.c ../../src/core/mdns.c -pthread -o $@
@@ -15,6 +15,7 @@ mdns_serve: mdns_serve.c ../../src/core/mdns.c ../../src/core/mdns.h
 run: all
 	./test_lumen
 	sh ./test_clips.sh
+	sh ./test_goggle_cgi.sh
 	python3 ./test_mdns_live.py
 	@if command -v ffmpeg >/dev/null && command -v qemu-arm >/dev/null && [ -d $${ROOTFS:-/root/rootfs} ]; then sh ./test_fmp4_cut.sh; else echo "fmp4 cut: skipped (needs ffmpeg, qemu-arm and the BoxPro rootfs)"; fi
 

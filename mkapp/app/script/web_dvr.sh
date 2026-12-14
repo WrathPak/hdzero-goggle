@@ -28,8 +28,8 @@ start)
     rm -rf "$ROOT"
     mkdir -p "$ROOT/cgi-bin"
     cp "$WWW/index.html" "$ROOT/index.html"
-    cp "$WWW/cgi-bin/clips" "$ROOT/cgi-bin/clips"
-    chmod 755 "$ROOT/cgi-bin/clips"
+    cp "$WWW/cgi-bin/clips" "$WWW/cgi-bin/goggle" "$ROOT/cgi-bin/"
+    chmod 755 "$ROOT/cgi-bin/clips" "$ROOT/cgi-bin/goggle"
     ln -s "$CLIPS" "$ROOT/movies"
     if [ -x "$CIVETWEB" ]; then
         "$CIVETWEB" -document_root "$ROOT" -listening_ports "$PORT" \

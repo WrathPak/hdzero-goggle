@@ -4,21 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>Lumen DVR</title>
+<title>Lumen</title>
 <style>
-:root{--bg:#0b0b0f;--card:#1c1c22;--line:#2c2c34;--text:#f2f2f7;--dim:#8e8e96;--accent:#0a84ff;--red:#ff453a;--gold:#ffd60a}
+:root{--bg:#0b0b0f;--card:#1c1c22;--line:#2c2c34;--text:#f2f2f7;--dim:#8e8e96;--accent:#0a84ff;--red:#ff453a;--gold:#ffd60a;--green:#30d158}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 header{position:sticky;top:0;z-index:2;background:rgba(11,11,15,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:16px 16px 10px;border-bottom:1px solid var(--line)}
-h1{font-size:28px;margin:0 0 2px;letter-spacing:-.02em}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);margin:0 0 8px}
 #sd{color:var(--dim);font-size:14px}
 .bar{height:6px;border-radius:3px;background:var(--line);margin:10px 0 12px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
-.tabs{display:flex;gap:8px}
-.tabs button{flex:1;border:0;border-radius:10px;padding:8px;background:var(--card);color:var(--dim);font:inherit;font-size:14px}
-.tabs button.on{background:var(--accent);color:#fff}
-main{padding:12px 12px 40px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
-.clip{background:var(--card);border-radius:16px;overflow:hidden}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;border:0;border-radius:10px;padding:8px 6px;background:var(--line);color:var(--dim);font:inherit;font-size:14px;min-width:44px}
+.seg button.on{background:var(--accent);color:#fff}
+#views{margin-bottom:10px}
+#views button{background:var(--card);font-weight:600}
+#views button.on{background:var(--text);color:var(--bg)}
+main{padding:12px 12px 40px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.clip,.card{background:var(--card);border-radius:16px;overflow:hidden}
+.card{padding:14px;margin-bottom:12px}
 .thumb{aspect-ratio:16/9;background:#000 center/cover no-repeat;position:relative}
 .thumb b{position:absolute;top:8px;left:8px;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6)}
 .thumb b.rec{background:var(--red)}
@@ -27,33 +33,125 @@ main{padding:12px 12px 40px;display:grid;gap:12px;grid-template-columns:repeat(a
 .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{color:var(--dim);font-size:13px}
 .actions{display:flex;gap:8px;padding:0 12px 12px}
-.actions a,.actions button{flex:1;text-align:center;text-decoration:none;border:0;border-radius:10px;padding:9px 0;font:inherit;font-size:15px;font-weight:600;background:var(--line);color:var(--text)}
-.actions a.dl{background:var(--accent);color:#fff}
+.actions a,.actions button,.btn{flex:1;text-align:center;text-decoration:none;border:0;border-radius:10px;padding:9px 0;font:inherit;font-size:15px;font-weight:600;background:var(--line);color:var(--text)}
+.actions a.dl,.btn.main{background:var(--accent);color:#fff}
+.btn.stop{background:var(--red);color:#fff}
 .actions button.del{flex:0 0 70px;color:var(--red)}
-.actions button:disabled{opacity:.35}
+.actions button:disabled,.btn:disabled{opacity:.35}
 .empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:60px 20px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row label{flex:0 0 96px;font-size:15px}
+.row .seg{flex:1;flex-wrap:nowrap}.row .seg button{min-width:0;padding:8px 2px}
+.row input[type=range]{flex:1;accent-color:var(--accent)}
+.row output{flex:0 0 52px;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.row select{flex:0 1 60%;background:var(--line);color:var(--text);border:0;border-radius:10px;padding:8px;font:inherit}
+.chips{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:6px 0 10px}
+.chips button{border:0;border-radius:8px;padding:9px 0;background:var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:600}
+.chips button.on{background:var(--accent);color:#fff}
+.now{font-size:22px;font-weight:700}
+.sub{color:var(--dim);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:22px}
+.stats span{color:var(--dim);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 4px;border-top:1px solid var(--line)}
+td:last-child{text-align:right;color:var(--dim)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
 footer{color:var(--dim);font-size:12px;text-align:center;padding:0 20px 30px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <h1>Lumen DVR</h1>
-  <div id="sd">Loading…</div>
-  <div class="bar"><i id="used" style="width:0"></i></div>
-  <div class="tabs">
-    <button data-f="all" class="on">All</button>
-    <button data-f="marked">Starred</button>
-    <button data-f="today">Today</button>
+  <h1>Lumen</h1>
+  <div class="seg" id="views">
+    <button data-v="clips" class="on">Clips</button>
+    <button data-v="goggles">Goggles</button>
+    <button data-v="stats">Stats</button>
+  </div>
+  <div id="clipshead">
+    <div id="sd">Loading…</div>
+    <div class="bar"><i id="used" style="width:0"></i></div>
+    <div class="seg" id="filters">
+      <button data-f="all" class="on">All</button>
+      <button data-f="marked">Starred</button>
+      <button data-f="today">Today</button>
+    </div>
   </div>
 </header>
-<main id="list"></main>
-<footer>On iPhone, Download saves to Files; from there, Share → Save Video puts it in Photos.<br>TS clips download fine but most phone browsers can't play them; MP4 clips play here.</footer>
+
+<main id="v-clips"><div class="grid" id="list"></div>
+<footer><br>On iPhone, Download saves to Files; from there, Share → Save Video puts it in Photos.<br>TS clips download fine but most phone browsers can't play them; MP4 clips play here.</footer></main>
+
+<main id="v-goggles" hidden>
+  <div class="card">
+    <div class="now" id="now">…</div>
+    <div class="sub" id="nowsub"></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="recbtn">Start Recording</button></div>
+  </div>
+  <div class="card">
+    <h2>Channel</h2>
+    <div class="seg" id="chkind"><button data-k="hdz" class="on">HDZero</button><button data-k="analog">Analog</button></div>
+    <div id="hdzchips"></div>
+    <div id="anachips" hidden></div>
+    <div class="sub">Tapping a channel switches the goggles to it and shows video.</div>
+  </div>
+  <div class="card">
+    <h2>Image <span id="imgkind"></span></h2>
+    <div id="image"></div>
+  </div>
+  <div class="card">
+    <h2>Recording</h2>
+    <div id="record"></div>
+  </div>
+  <div class="card">
+    <h2>Fans</h2>
+    <div id="fans"></div>
+  </div>
+  <div class="card">
+    <h2>Battery Warning</h2>
+    <div id="power"></div>
+  </div>
+  <div class="card">
+    <h2>Clock</h2>
+    <div class="row"><span id="clock">…</span><button class="btn" style="flex:0 0 auto;padding:9px 14px" id="setclock">Use phone time</button></div>
+  </div>
+</main>
+
+<main id="v-stats" hidden>
+  <div class="card">
+    <h2>Today</h2>
+    <div class="stats"><div><b id="st-n">–</b><span>flights</span></div><div><b id="st-t">–</b><span>in the air</span></div><div><b id="st-l">–</b><span>longest</span></div></div>
+  </div>
+  <div class="card">
+    <h2>Recent flights</h2>
+    <table id="flights"></table>
+    <div class="sub" style="margin-top:8px">Each recording of 5 seconds or more counts as a flight. The log is lumen/flights.csv on the SD card.</div>
+  </div>
+</main>
+<div id="toast"></div>
+
 <script>
-const list=document.getElementById('list');let clips=[],rec='',filter='all';
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2500)}
+const dur=s=>s>=3600?Math.floor(s/3600)+'h '+String(Math.floor(s/60)%60).padStart(2,'0')+'m':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+
+/* ---------------- views */
+let view='clips';
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{
+  view=b.dataset.v;document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('on',x==b));
+  for(const v of ['clips','goggles','stats'])$('v-'+v).hidden=v!=view;
+  $('clipshead').hidden=view!='clips';refresh()});
+function refresh(){if(view=='clips')load();else if(view=='goggles')loadState();else loadStats()}
+
+/* ---------------- clips */
+const list=$('list');let clips=[],rec='',filter='all';
 const gb=b=>(b/1e9).toFixed(1)+' GB';
 const mb=b=>b>=1e9?gb(b):(b/1e6).toFixed(0)+' MB';
 function when(t){const d=new Date(t*1000);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function shown(){const day=new Date().toDateString();return clips.filter(c=>filter=='all'||(filter=='marked'&&(c.star||c.fav))||(filter=='today'&&new Date(c.t*1000).toDateString()==day))}
 function render(){
   list.replaceChildren();const items=shown();
@@ -74,17 +172,117 @@ function render(){
 async function load(){
   try{const r=await fetch('cgi-bin/clips',{cache:'no-store'});const j=await r.json();
     clips=j.clips;rec=j.recording;
-    document.getElementById('sd').textContent=clips.length+' clips · '+gb(j.free)+' free of '+gb(j.total);
-    document.getElementById('used').style.width=(j.total?100*(1-j.free/j.total):0)+'%';render()
-  }catch(e){document.getElementById('sd').textContent='Cannot reach the goggles. Check Wi-Fi and reload.'}
+    $('sd').textContent=clips.length+' clips · '+gb(j.free)+' free of '+gb(j.total);
+    $('used').style.width=(j.total?100*(1-j.free/j.total):0)+'%';render()
+  }catch(e){$('sd').textContent='Cannot reach the goggles. Check Wi-Fi and reload.'}
 }
 async function remove(c){
   if(!confirm('Delete '+c.n+'? This cannot be undone.'))return;
   const r=await fetch('cgi-bin/clips?del='+encodeURIComponent(c.n),{method:'POST'});const j=await r.json();
   if(!j.ok)alert('Could not delete: '+j.error);load()
 }
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));filter=b.dataset.f;render()});
-load();setInterval(load,15000);
+document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('on',x==b));filter=b.dataset.f;render()});
+
+/* ---------------- goggles */
+let st=null,busy=0,hold=0,lastKey='';
+async function send(k,v){
+  busy++;
+  try{const r=await fetch('cgi-bin/goggle?k='+encodeURIComponent(k)+'&v='+encodeURIComponent(v),{method:'POST'});const j=await r.json();
+    if(!j.ok)toast('Not changed: '+j.error);}
+  catch(e){toast('Cannot reach the goggles')}
+  busy--;setTimeout(loadState,300)
+}
+const HDZ=[['R1',0,1],['R2',0,2],['R3',0,3],['R4',0,4],['R5',0,5],['R6',0,6],['R7',0,7],['R8',0,8],['E1',0,9],['F1',0,10],['F2',0,11],['F4',0,12],
+           ['L1',1,1],['L2',1,2],['L3',1,3],['L4',1,4],['L5',1,5],['L6',1,6],['L7',1,7],['L8',1,8]];
+const BANDS=['A','B','E','F','R','L'];
+function chips(box,items,cur,onpick){
+  box.replaceChildren();const g=el('div','chips');
+  for(const it of items){const b=el('button',it.on?'on':'',it.t);b.onclick=()=>onpick(it);g.append(b)}
+  box.append(g)
+}
+function seg(opts,cur,onpick){const s=el('div','seg');opts.forEach(([t,v])=>{const b=el('button',v==cur?'on':'',t);b.onclick=()=>onpick(v);s.append(b)});return s}
+function row(label,ctrl){const r=el('div','row');r.append(el('label','',label),ctrl);return r}
+function slider(label,key,min,max,val,fmt,scale){
+  const r=el('div','row'),i=document.createElement('input'),o=el('output');
+  i.type='range';i.min=min;i.max=max;i.value=val;fmt=fmt||(v=>v);o.textContent=fmt(+val);
+  i.oninput=()=>{o.textContent=fmt(+i.value);hold=Date.now()+2500};
+  i.onchange=()=>{hold=0;send(key,scale?scale(+i.value):i.value)};
+  r.append(el('label','',label),i,o);return r
+}
+function toggle(label,key,val){return row(label,seg([['On',1],['Off',0]],val,v=>send(key,v)))}
+let kind='hdz';
+document.querySelectorAll('#chkind button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('#chkind button').forEach(x=>x.classList.toggle('on',x==b));$('hdzchips').hidden=kind!='hdz';$('anachips').hidden=kind!='analog'});
+function renderState(){
+  const s=st;
+  $('now').textContent=(s.source=='hdzero'?'HDZero ':s.source=='analog'?'Analog ':'')+(s.channel||'No video source')+(s.freq?' · '+s.freq+' MHz':'');
+  $('nowsub').textContent=(s.video?'Showing video':'In the menus')+(s.auto_detect?' · Auto Detect on':'');
+  const rb=$('recbtn');rb.textContent=s.recording?'Stop Recording':'Start Recording';rb.className='btn '+(s.recording?'stop':'main');
+  rb.disabled=!s.video;rb.onclick=()=>send('rec',s.recording?'stop':'start');
+
+  chips($('hdzchips'),HDZ.map(([t,b,c])=>({t,b,c,on:s.source=='hdzero'&&s.hdz_band==b&&s.hdz_ch==c})),0,it=>send('hdz',it.b+'.'+it.c));
+  $('chkind').hidden=!s.has_analog;
+  if(s.has_analog){
+    const items=[];BANDS.forEach((band,bi)=>{for(let c=1;c<=8;c++){const n=bi*8+c;items.push({t:band+c,n,on:s.source=='analog'&&s.analog_ch==n})}});
+    chips($('anachips'),items,0,it=>send('analog',it.n));
+  }
+
+  const im=s.image;$('imgkind').textContent='('+(im.kind=='hdzero'?'HDZero':'analog')+' video)';
+  const imgBox=$('image');
+  if(!imgBox.querySelector('input:active')){imgBox.replaceChildren(
+    slider('Panel','image.oled',0,12,im.oled),
+    slider('Brightness','image.brightness',0,78,im.brightness),
+    slider('Saturation','image.saturation',0,47,im.saturation),
+    slider('Contrast','image.contrast',0,47,im.contrast),
+    row('Panel auto off',seg([['1m',0],['3m',1],['5m',2],['7m',3],['Never',4]],im.auto_off,v=>send('image.auto_off',v))))}
+
+  const r=s.record,logo=document.createElement('select');
+  [['None',''],...r.logos.map(n=>[n.replace(/\.png$/i,''),n])].forEach(([t,v])=>{const o=el('option','',t);o.value=v;o.selected=v==r.logo;logo.append(o)});
+  logo.onchange=()=>send('record.logo',logo.value);
+  $('record').replaceChildren(
+    row('Format',seg([['MP4','mp4'],['TS','ts']],r.format,v=>send('record.format',v))),
+    toggle('Audio','record.audio',r.audio),
+    toggle('Record OSD','record.osd',r.osd),
+    toggle('Rolling (loop)','record.rolling',r.rolling),
+    row('Pilot logo',logo),
+    row('Logo corner',seg([['TL',0],['TR',1],['BL',2],['BR',3]],r.logo_corner,v=>send('record.logo_corner',v))),
+    row('Logo size',seg([['S',0],['M',1],['L',2]],r.logo_size,v=>send('record.logo_size',v))));
+
+  const f=s.fans,fb=$('fans');
+  if(!fb.querySelector('input:active')){fb.replaceChildren(toggle('Auto control','fans.auto',f.auto),
+    slider('Top fan','fans.top',f.top_min,f.top_max,f.top));
+    if(f.has_side)fb.append(slider('Side fans','fans.side',2,9,f.side))}
+
+  const p=s.power,pb=$('power');
+  if(!pb.querySelector('input:active'))pb.replaceChildren(
+    slider('Cell voltage','power.voltage',280,420,Math.round(p.voltage/10),v=>(v/100).toFixed(2)+'V',v=>v*10),
+    row('Warning',seg([['Beep',0],['Visual',1],['Both',2],['Gradual',3]],p.warning_type,v=>send('power.warning_type',v))));
+  $('clock').textContent=s.clock;
+}
+async function loadState(){
+  if(busy||Date.now()<hold)return;
+  try{const r=await fetch('cgi-bin/goggle',{cache:'no-store'});const t=await r.text(),j=JSON.parse(t);
+    if(j.error){$('now').textContent=j.error;return}
+    // the clock always ticks: redraw the rest only when a setting changed
+    const key=t.replace(/"clock":"[^"]*"/,'');$('clock').textContent=j.clock;
+    if(key==lastKey)return;lastKey=key;st=j;renderState()}
+  catch(e){$('now').textContent='Cannot reach the goggles. Check Wi-Fi and reload.'}
+}
+$('setclock').onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');
+  send('clock',d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()))};
+
+/* ---------------- stats */
+async function loadStats(){
+  try{
+    const s=await (await fetch('cgi-bin/goggle',{cache:'no-store'})).json();
+    if(s.today){$('st-n').textContent=s.today.flights;$('st-t').textContent=dur(s.today.seconds);$('st-l').textContent=dur(s.today.longest)}
+    const j=await (await fetch('cgi-bin/goggle?flights',{cache:'no-store'})).json();
+    const t=$('flights');t.replaceChildren();
+    if(!j.flights.length){const tr=el('tr');tr.append(el('td','','No flights logged yet.'));t.append(tr)}
+    for(const f of j.flights){const tr=el('tr');tr.append(el('td','',f.start.slice(5,16)),el('td','',f.ch),el('td','',dur(f.s)));t.append(tr)}
+  }catch(e){}
+}
+
+load();setInterval(()=>{if(view=='clips')load()},15000);setInterval(()=>{if(view=='goggles')loadState()},3000);
 </script>
 </body>
 </html>

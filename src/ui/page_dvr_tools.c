@@ -11,6 +11,8 @@
 
 #include "core/common.hh"
 #include "core/dvr_extras.h"
+#include "core/flight_log.h"
+#include "core/web_ctl.h"
 #include "core/settings.h"
 #include "lang/language.h"
 #include "record/logo_file.h"
@@ -59,22 +61,43 @@ static void show_logo_choice(void) {
     lv_label_set_text(btn_logo.btn_a[0].label, buf);
 }
 
+static void flight_time(char *buf, size_t size, long s) {
+    if (s >= 3600)
+        snprintf(buf, size, "%ldh %02ldm", s / 3600, s / 60 % 60);
+    else
+        snprintf(buf, size, "%ldm %02lds", s / 60, s % 60);
+}
+
 static void update_note(void) {
-    static char buf[640];
+    static char buf[800];
     char sd[160];
     dvr_sd_summary(sd, sizeof(sd));
+
+    // Session stats: today's recorded flights from lumen/flights.csv.
+    flight_stats_t today;
+    flight_log_today(&today);
+    char stats[160];
+    if (today.flights == 0) {
+        snprintf(stats, sizeof(stats), "Today: no flights recorded yet.");
+    } else {
+        char total[24], longest[24];
+        flight_time(total, sizeof(total), today.seconds);
+        flight_time(longest, sizeof(longest), today.longest);
+        snprintf(stats, sizeof(stats), "Today: %d flight%s, %s in the air, longest %s.",
+                 today.flights, today.flights == 1 ? "" : "s", total, longest);
+    }
 
     const char *addr = dvr_web_address();
     char web[200];
     if (!g_setting.record.web)
-        snprintf(web, sizeof(web), "Phone download is off.");
+        snprintf(web, sizeof(web), "Phone page is off.");
     else if (addr)
-        snprintf(web, sizeof(web), "Phone download: open  http://lumen.local  (or http://%s) on a phone on the same Wi-Fi.", addr);
+        snprintf(web, sizeof(web), "Phone page (clips, settings, stats): open  http://lumen.local  (or http://%s) on the same Wi-Fi.", addr);
     else
-        snprintf(web, sizeof(web), "Phone download: turn on Wi-Fi to get clips on your phone.");
+        snprintf(web, sizeof(web), "Phone page: turn on Wi-Fi to use clips, settings and stats from your phone.");
 
-    snprintf(buf, sizeof(buf), "%s\n%s\n%s",
-             sd, web,
+    snprintf(buf, sizeof(buf), "%s\n%s\n%s\n%s",
+             sd, stats, web,
              logo_count ? "The logo is added to recordings only, never to what you see."
                         : "Put PNG logos in /lumen/logos on the SD card to pick one here.");
     lv_label_set_text(note, buf);
@@ -137,6 +160,8 @@ static lv_obj_t *page_dvr_tools_create(lv_obj_t *parent, panel_arr_t *arr) {
     btn_group_set_sel(&btn_size, g_setting.record.logo_size);
     btn_group_set_sel(&btn_web, g_setting.record.web ? 0 : 1);
     show_logo_choice();
+    logo_count = dvr_logo_list(logo_names, DVR_LOGO_LIST_MAX);
+    update_note();
 
     return page;
 }
@@ -234,6 +259,18 @@ static void page_dvr_tools_on_click(uint8_t key, int sel) {
     }
 }
 
+// Logo choices changed from the phone page show up here too.
+static void page_dvr_tools_on_update(uint32_t delta_ms) {
+    static uint32_t seen;
+    (void)delta_ms;
+    if (seen == g_web_settings_gen)
+        return;
+    seen = g_web_settings_gen;
+    btn_group_set_sel(&btn_corner, g_setting.record.logo_corner);
+    btn_group_set_sel(&btn_size, g_setting.record.logo_size);
+    show_logo_choice();
+}
+
 page_pack_t pp_dvr_tools = {
     .p_arr = {
         .cur = 0,
@@ -244,7 +281,7 @@ page_pack_t pp_dvr_tools = {
     .enter = page_dvr_tools_enter,
     .exit = page_dvr_tools_exit,
     .on_created = NULL,
-    .on_update = NULL,
+    .on_update = page_dvr_tools_on_update,
     .on_roller = page_dvr_tools_on_roller,
     .on_click = page_dvr_tools_on_click,
     .on_right_button = NULL,

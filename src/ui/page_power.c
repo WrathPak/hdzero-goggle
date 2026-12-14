@@ -8,6 +8,7 @@
 #include "../conf/ui.h"
 
 #include "core/app_state.h"
+#include "core/web_ctl.h"
 #include "core/battery.h"
 #include "core/common.hh"
 #include "driver/dm5680.h"
@@ -425,6 +426,21 @@ static void page_power_on_click(uint8_t key, int sel) {
     }
 }
 
+// Settings changed from the phone page show up here too.
+static void page_power_on_update(uint32_t delta_ms) {
+    static uint32_t seen;
+    char buf[8];
+    (void)delta_ms;
+    if (seen == g_web_settings_gen)
+        return;
+    seen = g_web_settings_gen;
+    lv_slider_set_value(slider_group_cell_voltage.slider, g_setting.power.voltage, LV_ANIM_OFF);
+    snprintf(buf, sizeof(buf), "%.2f", g_setting.power.voltage / 1000.0);
+    lv_label_set_text(slider_group_cell_voltage.label, buf);
+    btn_group_set_sel(&btn_group_warn_type, g_setting.power.warning_type);
+    page_power_update_gradual_enable();
+}
+
 page_pack_t pp_power = {
     .p_arr = {
         .cur = 0,
@@ -435,7 +451,7 @@ page_pack_t pp_power = {
     .enter = NULL,
     .exit = page_power_exit,
     .on_created = NULL,
-    .on_update = NULL,
+    .on_update = page_power_on_update,
     .on_roller = page_power_on_roller,
     .on_click = page_power_on_click,
     .on_right_button = NULL,

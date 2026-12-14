@@ -9,6 +9,8 @@
 #include "core/wifi_extra.h"
 #include "core/mdns.h"
 #include "ui/spectrum_calc.h"
+#include "core/flight_log.h"
+#include <time.h>
 
 #include <arpa/inet.h>
 
@@ -219,7 +221,37 @@ static void test_spectrum(void) {
     CHECK(spectrum_channel_level(lv, 5695, 15) == 0); // R2 is clear
 }
 
+static void test_flights(void) {
+    setenv("TZ", "UTC", 1);
+    tzset();
+    char line[200];
+    time_t const t = 1797260531; // 2026-12-14 15:02:11 UTC
+    flight_log_format(line, sizeof(line), t, 183, "R1", "/mnt/extsd/DCIM/100HDZRO/hdz_012.mp4");
+    CHECK(strcmp(line, "2026-12-14 15:02:11,183,R1,hdz_012.mp4\n") == 0);
+    flight_log_format(line, sizeof(line), t, 7, "F,4\"", NULL); // separators dropped
+    CHECK(strcmp(line, "2026-12-14 15:02:11,7,F4,\n") == 0);
+
+    FILE *f = tmpfile();
+    fputs("2026-12-13 20:00:00,300,R2,a.mp4\n"
+          "2026-12-14 15:02:11,183,R1,b.mp4\n"
+          "garbage line\n"
+          "2026-12-14 15:10:00,x,R1,c.mp4\n"
+          "2026-12-14 15:20:00,-5,R1,c.mp4\n"
+          "2026-12-14 16:00:00,240,L1,\n", f);
+    rewind(f);
+    flight_stats_t st;
+    flight_log_sum(f, "2026-12-14", &st);
+    CHECK(st.flights == 2 && st.seconds == 423 && st.longest == 240);
+    rewind(f);
+    flight_log_sum(f, NULL, &st);
+    CHECK(st.flights == 3 && st.seconds == 723 && st.longest == 300);
+    fclose(f);
+    flight_log_sum(NULL, NULL, &st); // no log yet
+    CHECK(st.flights == 0 && st.seconds == 0);
+}
+
 int main(void) {
+    test_flights();
     test_spectrum();
     test_mdns();
     test_fit();

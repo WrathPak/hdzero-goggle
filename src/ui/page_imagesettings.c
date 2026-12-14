@@ -7,6 +7,7 @@
 
 #include "core/app_state.h"
 #include "core/common.hh"
+#include "core/web_ctl.h"
 #include "driver/hardware.h"
 #include "driver/screen.h"
 #include "lang/language.h"
@@ -141,6 +142,16 @@ static void page_imagesettings_enter() {
     g_bShowIMS = true;
 }
 
+// Settings changed from the phone page show up here too.
+static void page_imagesettings_on_update(uint32_t delta_ms) {
+    static uint32_t seen;
+    (void)delta_ms;
+    if (seen != g_web_settings_gen) {
+        seen = g_web_settings_gen;
+        set_slider_value();
+    }
+}
+
 page_pack_t pp_imagesettings = {
     .p_arr = {
         .cur = 0,
@@ -151,7 +162,7 @@ page_pack_t pp_imagesettings = {
     .enter = page_imagesettings_enter,
     .exit = NULL,
     .on_created = NULL,
-    .on_update = NULL,
+    .on_update = page_imagesettings_on_update,
     .on_roller = NULL,
     .on_click = NULL,
     .on_right_button = NULL,

@@ -8,6 +8,7 @@
 #include "../conf/ui.h"
 
 #include "core/app_state.h"
+#include "core/web_ctl.h"
 #include "core/common.hh"
 #include "driver/fans.h"
 #include "driver/nct75.h"
@@ -521,6 +522,25 @@ void change_topfan(uint8_t key) {
     }
 }
 
+static void page_fans_on_update(uint32_t delta_ms) {
+    static uint32_t seen;
+    char buf[16];
+    (void)delta_ms;
+    if (seen == g_web_settings_gen)
+        return;
+    seen = g_web_settings_gen;
+    btn_group_set_sel(&btn_group_fans, !g_setting.fans.auto_mode);
+    lv_slider_set_value(slider_group[0].slider, g_setting.fans.top_speed, LV_ANIM_OFF);
+    snprintf(buf, sizeof(buf), "%d", g_setting.fans.top_speed);
+    lv_label_set_text(slider_group[0].label, buf);
+#if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
+    lv_slider_set_value(slider_group[1].slider, g_setting.fans.left_speed, LV_ANIM_OFF);
+    snprintf(buf, sizeof(buf), "%d", g_setting.fans.left_speed);
+    lv_label_set_text(slider_group[1].label, buf);
+#endif
+    update_visibility();
+}
+
 page_pack_t pp_fans = {
     .p_arr = {
         .cur = 0,
@@ -531,7 +551,7 @@ page_pack_t pp_fans = {
     .enter = NULL,
     .exit = page_fans_mode_exit,
     .on_created = NULL,
-    .on_update = NULL,
+    .on_update = page_fans_on_update,
     .on_roller = page_fans_mode_on_roller,
     .on_click = page_fans_mode_on_click,
     .on_right_button = NULL,

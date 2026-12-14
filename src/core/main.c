@@ -23,6 +23,7 @@ SDL_mutex *global_sdl_mutex;
 #include "bmi270/accel_gyro.h"
 #include "core/app_state.h"
 #include "core/dvr_extras.h"
+#include "core/web_ctl.h"
 #include "core/dvr.h"
 #include "core/common.hh"
 #include "core/elrs.h"
@@ -293,6 +294,7 @@ int main(int argc, char *argv[]) {
     statusbar_init();
     main_menu_startup_logo();
     dvr_extras_init();
+    web_ctl_start();
     lv_timer_handler();
 
     // 5. Prepare Display
