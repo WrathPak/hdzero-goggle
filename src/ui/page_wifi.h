@@ -9,6 +9,7 @@ extern "C" {
 extern page_pack_t pp_wifi;
 
 extern void page_wifi_get_statusbar_text(char *buffer, int size);
+void page_wifi_flying_tick(void);
 
 #ifdef __cplusplus
 }

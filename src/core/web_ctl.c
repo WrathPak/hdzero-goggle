@@ -16,6 +16,7 @@
 #include "core/app_state.h"
 #include "core/common.hh"
 #include "core/dvr.h"
+#include "ui/page_wifi.h"
 #include "core/dvr_extras.h"
 #include "core/elrs.h"
 #include "core/flight_log.h"
@@ -97,6 +98,11 @@ static int apply_locked(const char *key, const char *value, const char **msg) {
             return -1;
         g_setting.record.naming = (setting_record_naming_t)v;
         ini_putl("record", "naming", v, SETTING_INI);
+    } else if (!strcmp(key, "wifi.off_flying")) {
+        if (!parse_bool(value, &b))
+            return -1;
+        g_setting.wifi.off_flying = b;
+        settings_put_bool("wifi", "off_flying", b);
     } else if (!strcmp(key, "snapshot")) {
         if (!dvr_is_recording)
             return -1;
@@ -352,9 +358,10 @@ static void write_state(void) {
     fprintf(f, ",\"hdz_band\":%d,\"hdz_ch\":%d,\"analog_ch\":%d,\"has_analog\":%d",
             (int)g_setting.source.hdzero_band, g_setting.scan.channel & 0x7F,
             (int)g_setting.source.analog_channel, has_analog);
-    fprintf(f, ",\"record\":{\"format\":\"%s\",\"audio\":%d,\"osd\":%d,\"rolling\":%d,\"naming\":%d,\"manual\":%d,\"lost_stop\":%d,\"logo\":",
+    fprintf(f, ",\"record\":{\"format\":\"%s\",\"audio\":%d,\"osd\":%d,\"rolling\":%d,\"naming\":%d,\"manual\":%d,\"lost_stop\":%d,\"wifi_off\":%d,\"logo\":",
             g_setting.record.format_ts ? "ts" : "mp4", g_setting.record.audio, g_setting.record.osd, g_setting.record.rolling,
-            (int)g_setting.record.naming, (int)g_setting.record.mode_manual, (int)g_setting.record.lost_stop_seconds);
+            (int)g_setting.record.naming, (int)g_setting.record.mode_manual, (int)g_setting.record.lost_stop_seconds,
+            (int)g_setting.wifi.off_flying);
     json_str(f, g_setting.record.logo);
     fprintf(f, ",\"logo_corner\":%d,\"logo_size\":%d,\"logos\":[", g_setting.record.logo_corner, g_setting.record.logo_size);
     for (int i = 0; i < nlogos; i++) {
@@ -440,8 +447,10 @@ static void *web_ctl_thread(void *arg) {
     // 50 ms ticks: a tap on the phone is picked up almost at once.
     int ticks = 0;
     for (;;) {
-        if (ticks % 5 == 0)
+        if (ticks % 5 == 0) {
             flight_log_tick();
+            page_wifi_flying_tick();
+        }
         if (g_setting.record.web) {
             handle_requests();
             if (ticks == 0 && phone_watching()) // state once a second

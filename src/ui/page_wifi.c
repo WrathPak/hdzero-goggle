@@ -23,6 +23,7 @@
 #include "core/common.hh"
 #include "core/dvr.h"
 #include "core/dvr_extras.h"
+#include "core/mdns.h"
 #include "core/wifi_extra.h"
 #include "lang/language.h"
 #include "ui/page_common.h"
@@ -133,6 +134,7 @@ static page_options_t page_wifi = {0};
 static lv_timer_t *page_wifi_apply_settings_timer = NULL;
 static lv_timer_t *page_wifi_apply_settings_pending_timer = NULL;
 static bool page_wifi_bootup_pending = true;
+static volatile bool page_wifi_paused = false; // radio off while flying, settings unchanged
 
 /**
  * Refresh WiFi service configuration parameters.
@@ -304,6 +306,8 @@ static void page_wifi_mask_password(lv_obj_t *obj, int size) {
  *  Note: This function will be invoked asynchronously post bootup and may
  *        require additional APP_STATE checks to ensure integrity of execution.
  */
+static void page_wifi_activate(void);
+
 static void page_wifi_update_settings() {
     g_setting.wifi.enable = btn_group_get_sel(&page_wifi.page_1.enable.button) == 0;
     g_setting.wifi.mode = btn_group_get_sel(&page_wifi.page_1.mode.button);
@@ -346,6 +350,13 @@ static void page_wifi_update_settings() {
     }
     page_wifi_update_services();
 
+    page_wifi_paused = false;
+    page_wifi_activate();
+}
+
+// Starts the radio and services from the scripts page_wifi_update_services()
+// wrote. Used by the settings apply and to resume after a flying pause.
+static void page_wifi_activate(void) {
     // Activate WiFi services
     if (g_setting.wifi.enable) {
         if (g_app_state == APP_STATE_MAINMENU) {
@@ -1225,6 +1236,33 @@ page_pack_t pp_wifi = {
 };
 
 /**
+ * Wi-Fi off while flying: with the option on, the radio is switched off 10 s
+ * into a recording made from the video screen, and back on when recording
+ * stops or the menu opens. Called about four times a second from the web
+ * control thread, which may block on the scripts; nothing here touches LVGL.
+ */
+void page_wifi_flying_tick(void) {
+    static int recording_ticks = 0;
+    bool const flying = dvr_is_recording && g_app_state == APP_STATE_VIDEO;
+    recording_ticks = flying ? recording_ticks + 1 : 0;
+
+    if (!page_wifi_paused) {
+        if (g_setting.wifi.off_flying && g_setting.wifi.enable && !page_wifi_bootup_pending &&
+            recording_ticks >= 40) {
+            LOGI("Wi-Fi paused while flying");
+            page_wifi_paused = true;
+            mdns_stop();
+            system_exec("sh /mnt/app/script/web_dvr.sh stop");
+            system_script(WIFI_OFF);
+        }
+    } else if (!flying || !g_setting.wifi.off_flying || !g_setting.wifi.enable) {
+        LOGI("Wi-Fi resumed");
+        page_wifi_paused = false;
+        page_wifi_activate();
+    }
+}
+
+/**
  * Provides the WiFi status string referenced by ui_statusbar.
  */
 void page_wifi_get_statusbar_text(char *buffer, int size) {
@@ -1232,6 +1270,8 @@ void page_wifi_get_statusbar_text(char *buffer, int size) {
         snprintf(buffer, size, "WiFi: %s", _lang("Off"));
     } else if (page_wifi_bootup_pending) {
         snprintf(buffer, size, "WiFi: %s", _lang("Pending"));
+    } else if (page_wifi_paused) {
+        snprintf(buffer, size, "WiFi: %s", _lang("Paused"));
     } else {
         switch (g_setting.wifi.mode) {
         case WIFI_MODE_AP:

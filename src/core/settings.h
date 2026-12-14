@@ -300,6 +300,7 @@ typedef struct {
     uint8_t rf_channel;
     char root_pw[WIFI_PASSWD_MAX];
     bool ssh;
+    bool off_flying; // pause the radio while recording in video mode (off by default)
 } wifi_t;
 
 typedef struct {
