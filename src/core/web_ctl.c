@@ -23,6 +23,7 @@
 #include "driver/nct75.h"
 #include "core/battery_eta.h"
 #include "core/flight_log.h"
+#include "core/gh_update.h"
 #include "core/osd.h"
 #include "core/scan_core.h"
 #include "core/settings.h"
@@ -390,6 +391,10 @@ static void write_state(void) {
             g_temperature.top);
     pthread_mutex_unlock(&lvgl_mutex);
 
+    char update_tag[48] = "";
+    gh_update_available(update_tag, sizeof(update_tag));
+    fprintf(f, ",\"update\":");
+    json_str(f, update_tag); // "" when up to date or not known
     fprintf(f, ",\"today\":{\"flights\":%d,\"seconds\":%ld,\"longest\":%ld}}\n", today.flights, today.seconds, today.longest);
     fclose(f);
     rename(tmp, path);
@@ -459,6 +464,7 @@ static void *web_ctl_thread(void *arg) {
             flight_log_tick();
             page_wifi_flying_tick();
             battery_eta_tick();
+            gh_update_auto_tick();
         }
         if (g_setting.record.web) {
             handle_requests();

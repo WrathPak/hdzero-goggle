@@ -12,6 +12,7 @@
 #include "core/flight_log.h"
 #include "record/rolling.h"
 #include "core/battery_eta.h"
+#include "core/version_cmp.h"
 #include <time.h>
 
 #include <arpa/inet.h>
@@ -257,6 +258,20 @@ static void test_flights(void) {
     CHECK(signal_score(0xFF) == 0);
 }
 
+// Update notice: release tag against the installed version.
+static void test_version_cmp(void) {
+    CHECK(version_is_newer("v1.0.1-lumen", "1.0.0-lumen-7ac5fa9"));
+    CHECK(version_is_newer("1.1.0", "1.0.9-lumen"));
+    CHECK(version_is_newer("v2.0.0", "1.9.9"));
+    CHECK(!version_is_newer("v1.0.0-lumen", "1.0.0-lumen-7ac5fa9")); // same release, untagged build
+    CHECK(!version_is_newer("v1.0.0", "1.0.1-lumen"));
+    CHECK(!version_is_newer("v1.0.10", "1.0.10"));
+    CHECK(version_is_newer("v1.0.10", "1.0.9"));  // numbers, not text
+    CHECK(!version_is_newer("nightly", "1.0.0"));
+    CHECK(!version_is_newer("v1.0.1", ""));
+    CHECK(!version_is_newer(NULL, "1.0.0"));
+}
+
 // Goggle battery time left from the cell voltage trend.
 static void test_battery_eta(void) {
     battery_eta_t e;
@@ -308,6 +323,7 @@ static void test_rolling_names(void) {
 int main(void) {
     test_rolling_names();
     test_battery_eta();
+    test_version_cmp();
     test_flights();
     test_spectrum();
     test_mdns();

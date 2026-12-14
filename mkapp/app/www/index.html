@@ -90,6 +90,8 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .chgrid button.wait{background:var(--accent);animation:pulse .9s ease-in-out infinite alternate}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cardhead h3{margin:0;font-size:17px;font-weight:600}
+.update{background:rgba(48,209,88,.12);border:1px solid rgba(48,209,88,.3);color:var(--text,#fff);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;font-size:14px}
+.update b{color:var(--green)}
 .vitals{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 .vitals .warn{color:var(--gold)}.vitals .crit{color:var(--red)}
 #specsvg{width:100%;height:150px;display:block;margin-top:14px}
@@ -193,6 +195,7 @@ body.away section{opacity:.35;pointer-events:none}
 
   <!-- Live -->
   <section id="v-live">
+    <div class="update" id="updnote" hidden></div>
     <div class="card hero">
       <div class="tagline"><span class="pill" id="srcpill">—</span><span class="live" id="live"><i></i><span>…</span></span></div>
       <div class="bigch" id="bigch"><b id="chname">—</b><span id="chfreq"></span></div>
@@ -358,6 +361,9 @@ function renderLive(){
   $('chname').textContent=pending?pending.label:(s.channel||'—');
   $('chfreq').textContent=pending?pending.f+' MHz':s.freq?s.freq+' MHz':'';
   $('recnote').textContent=pending?'Switching…':s.auto_detect?'Auto Detect on':'';
+  // a newer Lumen release on GitHub (the goggles check when on home Wi-Fi)
+  const un=$('updnote');un.hidden=!s.update;
+  if(s.update){un.replaceChildren(el('b','',s.update+' is out.'),document.createTextNode(' On the goggles: Firmware, then Get from GitHub to save it to the SD card.'))}
   // goggle battery, time left to the warning voltage, temperature
   const vt=s.vitals,vb=$('vitals');vb.replaceChildren();
   if(vt&&vt.mv>0){const cls=vt.cell_mv<=s.power.voltage?'crit':vt.eta>=0&&vt.eta<10?'warn':'';

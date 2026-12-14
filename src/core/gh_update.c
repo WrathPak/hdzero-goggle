@@ -6,7 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
+#include "core/settings.h"
+#include "core/version_cmp.h"
 #include "platform/paths.h"
 
 #if defined HDZGOGGLE
@@ -18,6 +21,11 @@
 #endif
 
 #define STATUS_FILE "/tmp/lumen_update/status"
+// The background check keeps its own status, so the Updates row only shows
+// what the user asked for.
+#define AUTO_DIR    "/tmp/lumen_update_auto"
+#define AUTO_FIRST_S 60        // after Wi-Fi comes up
+#define AUTO_EVERY_S (6 * 3600)
 
 static atomic_bool busy = false;
 
@@ -27,9 +35,9 @@ typedef struct {
     int have;
 } gh_status_t;
 
-static void read_status(gh_status_t *s) {
+static void read_status_file(gh_status_t *s, const char *file) {
     memset(s, 0, sizeof(*s));
-    FILE *f = fopen(STATUS_FILE, "r");
+    FILE *f = fopen(file, "r");
     if (!f)
         return;
     char line[160];
@@ -53,6 +61,10 @@ static void read_status(gh_status_t *s) {
             s->have = atoi(v);
     }
     fclose(f);
+}
+
+static void read_status(gh_status_t *s) {
+    read_status_file(s, STATUS_FILE);
 }
 
 static void *run_script(void *arg) {
@@ -88,6 +100,57 @@ void gh_update_press(void) {
         start("check"); // first press, after an error, or to look again
 }
 
+static char installed[48];
+
+static const char *installed_version(void) {
+    if (!installed[0]) {
+        char path[96];
+        snprintf(path, sizeof(path), "%s/version", path_app());
+        FILE *f = fopen(path, "r");
+        if (f) {
+            if (fgets(installed, sizeof(installed), f))
+                installed[strcspn(installed, "\r\n")] = '\0';
+            fclose(f);
+        }
+    }
+    return installed;
+}
+
+bool gh_update_available(char *tag, size_t size) {
+    gh_status_t s;
+    read_status_file(&s, AUTO_DIR "/status");
+    if (strcmp(s.state, "ready") || !version_is_newer(s.tag, installed_version()))
+        return false;
+    if (tag)
+        snprintf(tag, size, "%s", s.tag);
+    return true;
+}
+
+void gh_update_auto_tick(void) {
+    static struct timespec next;
+    static bool online = false;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    // Station mode only: an access point has no internet behind it.
+    bool const up = g_setting.wifi.enable && g_setting.wifi.mode == WIFI_MODE_STA;
+    if (!up) {
+        online = false;
+        return;
+    }
+    if (!online) {
+        online = true;
+        next.tv_sec = now.tv_sec + AUTO_FIRST_S;
+        return;
+    }
+    if (now.tv_sec < next.tv_sec)
+        return;
+    next.tv_sec = now.tv_sec + AUTO_EVERY_S;
+    char cmd[200];
+    snprintf(cmd, sizeof(cmd), "LUMEN_UPDATE_DIR=" AUTO_DIR " sh %s/script/gh_update.sh check %s >/dev/null 2>&1",
+             path_app(), FW_PREFIX);
+    system(cmd); // on the caller's thread: a few seconds at most, every 6 h
+}
+
 bool gh_update_label(char *buf, size_t size) {
     static bool announced_done = false;
     gh_status_t s;
@@ -115,7 +178,11 @@ bool gh_update_label(char *buf, size_t size) {
     } else if (!strcmp(s.state, "error")) {
         snprintf(buf, size, "Get from GitHub  #FF453A %s#", s.msg);
     } else {
-        snprintf(buf, size, "Get from GitHub");
+        char tag[48];
+        if (gh_update_available(tag, sizeof(tag)))
+            snprintf(buf, size, "Get from GitHub  #30D158 %s is out, press to check#", tag);
+        else
+            snprintf(buf, size, "Get from GitHub");
     }
     announced_done = false;
     return false;
