@@ -46,7 +46,13 @@ enum STATUS_BOXLITE {
 
 static lv_obj_t *label[STS_GOGGLE_TOTAL];
 static lv_obj_t *img_sdc;
-static lv_obj_t *img_battery;
+static lv_obj_t *img_battery; // a label showing a battery symbol
+
+// The battery icon: a symbol glyph, red when the battery is low.
+static void battery_icon_set(bool low) {
+    lv_label_set_text(img_battery, low ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_FULL);
+    lv_obj_set_style_text_color(img_battery, low ? THEME_NEGATIVE : THEME_WHITE, 0);
+}
 static bool source_detecting = false;
 
 // Formats the "RF: ..." source text for the current source/channel. Shared by
@@ -100,14 +106,8 @@ void statusbar_source_detecting(bool on) {
     lv_label_set_text(label[STS_SOURCE], buf);
 }
 
-LV_IMG_DECLARE(img_bat);
-LV_IMG_DECLARE(img_esp);
-LV_IMG_DECLARE(img_ic);
-LV_IMG_DECLARE(img_logo);
-LV_IMG_DECLARE(img_lowBattery);
 LV_IMG_DECLARE(img_sdcard);
 LV_IMG_DECLARE(img_noSdcard);
-LV_IMG_DECLARE(img_wifi);
 
 // A thin vertical divider between status items.
 static void statusbar_divider(lv_obj_t *parent) {
@@ -169,8 +169,9 @@ int statusbar_init(void) {
     lv_obj_set_flex_flow(batt, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(batt, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(batt, 8, 0);
-    img_battery = lv_img_create(batt);
-    lv_img_set_src(img_battery, &img_bat);
+    img_battery = lv_label_create(batt);
+    lv_obj_set_style_text_font(img_battery, THEME_STATUS_H > 40 ? &lv_font_montserrat_22 : &lv_font_montserrat_16, 0);
+    battery_icon_set(false);
     lv_obj_set_parent(label[STS_BATT], batt);
 
     snprintf(buf, sizeof(buf), "%s", _lang("Detecting"));
@@ -211,10 +212,7 @@ void statubar_update(void) {
         static uint8_t beep_gap = 0;
 
         const bool low = battery_is_low();
-        if (low)
-            lv_img_set_src(img_battery, &img_lowBattery);
-        else
-            lv_img_set_src(img_battery, &img_bat);
+        battery_icon_set(low);
         // default both the icon and the voltage text to visible; the gradual
         // rapid/critical stages hide them on alternate phases to blink them
         lv_obj_clear_flag(img_battery, LV_OBJ_FLAG_HIDDEN);
@@ -233,7 +231,7 @@ void statubar_update(void) {
 
         case SETTING_POWER_WARNING_TYPE_VISUAL:
             if (low)
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(255, 0, 0), 0);
+                lv_obj_set_style_text_color(label[STS_BATT], THEME_NEGATIVE, 0);
             else
                 lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
             break;
@@ -244,7 +242,7 @@ void statubar_update(void) {
                     beep();
                     beep_gap = 0;
                 }
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(255, 0, 0), 0);
+                lv_obj_set_style_text_color(label[STS_BATT], THEME_NEGATIVE, 0);
             } else
                 lv_obj_set_style_text_color(label[STS_BATT], lv_color_hex(TEXT_COLOR_DEFAULT), 0);
             break;
@@ -253,10 +251,7 @@ void statubar_update(void) {
             const bool blink_off = (lv_tick_get() / GRADUAL_BLINK_MS) % 2;
 
             // icon: low-battery from the slow stage onward, normal otherwise
-            if (lvl >= BATTERY_WARN_SLOW)
-                lv_img_set_src(img_battery, &img_lowBattery);
-            else
-                lv_img_set_src(img_battery, &img_bat);
+            battery_icon_set(lvl >= BATTERY_WARN_SLOW);
 
             // blink the icon at the rapid and critical stages (it was made
             // visible before the switch; hide it on alternate phases)
@@ -270,7 +265,7 @@ void statubar_update(void) {
             else if (lvl == BATTERY_WARN_SLOW)
                 lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(255, 128, 0), 0); // orange
             else if (lvl == BATTERY_WARN_RAPID)
-                lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(255, 0, 0), 0); // red
+                lv_obj_set_style_text_color(label[STS_BATT], THEME_NEGATIVE, 0); // red
             else if (lvl == BATTERY_WARN_CRITICAL)
                 lv_obj_set_style_text_color(label[STS_BATT], lv_color_make(220, 0, 0), 0); // dark red
             else
@@ -360,7 +355,7 @@ void statubar_update(void) {
                     snprintf(buf, sizeof(buf), "%d %s, %.2fGB %s", cnt, _lang("clip(s)"), gb, _lang("available"));
             } else {
                 if (sdcard_is_full())
-                    snprintf(buf, sizeof(buf), "#FF0000 %s %s#", _lang("SD Card"), _lang("full"));
+                    snprintf(buf, sizeof(buf), "#FF375F %s %s#", _lang("SD Card"), _lang("full"));
                 else
                     snprintf(buf, sizeof(buf), "%.2fGB %s", gb, _lang("available"));
             }
