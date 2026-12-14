@@ -28,6 +28,13 @@ int flight_log_format(char *buf, size_t size, time_t start, long seconds,
                     tm.tm_hour, tm.tm_min, tm.tm_sec, seconds, ch, cl);
 }
 
+int clip_log_format(char *buf, size_t size, const char *clip, long seconds) {
+    char cl[96];
+    const char *slash = clip ? strrchr(clip, '/') : NULL;
+    clean_field(cl, sizeof(cl), slash ? slash + 1 : clip);
+    return snprintf(buf, size, "%s,%ld\n", cl, seconds);
+}
+
 void flight_log_sum(FILE *f, const char *day, flight_stats_t *out) {
     memset(out, 0, sizeof(*out));
     char line[200];
@@ -67,7 +74,7 @@ static void current_channel(char *buf, size_t size) {
     buf[0] = '\0';
     if (g_source_info.source == SOURCE_HDZERO)
         snprintf(buf, size, "%s", channel2str(1, g_setting.source.hdzero_band == SETTING_SOURCES_HDZERO_BAND_LOWBAND,
-                                              (uint8_t)g_setting.scan.channel));
+                                              (uint8_t)(g_setting.scan.channel & 0x7F)));
     else if (g_source_info.source == SOURCE_AV_MODULE)
         snprintf(buf, size, "%s", channel2str(0, 0, g_setting.source.analog_channel));
 }
@@ -95,14 +102,25 @@ void flight_log_tick(void) {
     }
     if (!now && was) {
         long const seconds = (long)(time(NULL) - start);
+        char path[160], line[200];
+        snprintf(path, sizeof(path), "%s/lumen", path_extsd());
+        mkdir(path, 0755);
         if (seconds >= FLIGHT_MIN_SECONDS) {
-            char path[160], line[200];
-            snprintf(path, sizeof(path), "%s/lumen", path_extsd());
-            mkdir(path, 0755);
             log_path(path, sizeof(path));
             FILE *f = fopen(path, "a");
             if (f) {
                 flight_log_format(line, sizeof(line), start, seconds, channel, clip);
+                fputs(line, f);
+                fclose(f);
+            }
+        }
+        // Every recording's length, short ones too, so the phone can show
+        // durations and offer to clear out crash clips.
+        if (clip[0]) {
+            snprintf(path, sizeof(path), "%s/lumen/" CLIP_LOG_NAME, path_extsd());
+            FILE *f = fopen(path, "a");
+            if (f) {
+                clip_log_format(line, sizeof(line), clip, seconds);
                 fputs(line, f);
                 fclose(f);
             }

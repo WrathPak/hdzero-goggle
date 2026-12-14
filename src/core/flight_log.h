@@ -15,6 +15,13 @@ extern "C" {
 // read it back.
 #define FLIGHT_MIN_SECONDS 5
 #define FLIGHT_LOG_NAME    "flights.csv"
+// Every recording's length, short ones included: lumen/clips.csv
+//   20261214-162000-R3.mp4,183
+// (first clip, seconds). Used for clip durations and crash clip cleanup.
+#define CLIP_LOG_NAME      "clips.csv"
+
+// Formats one clips.csv line (with newline).
+int clip_log_format(char *buf, size_t size, const char *clip, long seconds);
 
 typedef struct {
     int flights;

@@ -1,12 +1,19 @@
 #!/bin/sh
-# Lumen phone download: lists the DVR clips as JSON, and deletes one on
-# POST ?del=<name>. Clip names are checked against a strict pattern before
-# they touch the file system.
+# Lumen phone download: lists the DVR clips as JSON, deletes one on
+# POST ?del=<name>, and clears out crash clips on POST ?cleanup=<seconds>.
+# Clip names are checked against a strict pattern before they touch the
+# file system.
 # web_dvr.sh links the clip folder in as "movies" beside cgi-bin.
+#
+# The list comes from one stat over the whole folder and one awk pass, so it
+# stays quick with hundreds of clips (no command per clip).
 DIR=${LUMEN_DVR_DIR:-$(cd "$(dirname "$0")/.." && pwd)/movies}
 NOW=${LUMEN_NOW_RECORDING:-/tmp/now_recording}
-BB=/mnt/app/services/busybox/busybox
-[ -x "$BB" ] || BB=
+CLIPLOG=${LUMEN_CLIP_LOG:-/mnt/extsd/lumen/clips.csv}
+# LUMEN_BB lets the host test run the goggles' busybox under qemu.
+BB=${LUMEN_BB:-/mnt/app/services/busybox/busybox}
+[ -n "$LUMEN_BB" ] || [ -x "$BB" ] || BB=
+[ -f "$CLIPLOG" ] || CLIPLOG=/dev/null
 
 valid_clip() {
     case "$1" in
@@ -27,6 +34,34 @@ reply() {
     exit 0
 }
 
+# "mtime size name" for every file in the folder, newest first, then awk:
+#   list            JSON clip objects
+#   short <secs>    names of clips shorter than <secs> that are safe to delete
+scan() {
+    (cd "$DIR" 2>/dev/null && $BB stat -c '%Y %s %n' -- * 2>/dev/null) | $BB sort -rn |
+        $BB awk -v mode="$1" -v limit="${2:-0}" -v rec="$recording" '
+        FNR == NR { if (split($0, a, ",") == 2 && a[2] ~ /^[0-9]+$/) dur[a[1]] = a[2]; next }
+        NF != 3 { next }
+        $3 ~ /\.jpg$/ { jpg[$3] = 1; next }
+        $3 ~ /\.star\.txt$/ { star[$3] = 1; next }
+        $3 ~ /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.(mp4|ts)$/ { c++; N[c] = $3; S[c] = $2; T[c] = $1 }
+        END {
+            for (i = 1; i <= c; i++) {
+                n = N[i]; base = n; sub(/\.[^.]*$/, "", base)
+                fav = (n ~ /^hot_/); orig = fav ? substr(n, 5) : n
+                d = (orig in dur) ? dur[orig] : -1
+                st = ((n ".star.txt") in star)
+                if (mode == "short") {
+                    if (d >= 0 && d < limit + 0 && !fav && !st && n != rec) print n " " S[i]
+                    continue
+                }
+                printf "%s{\"n\":\"%s\",\"s\":%s,\"t\":%s,\"star\":%d,\"fav\":%d,\"thumb\":%d%s}", \
+                    (i > 1 ? "," : ""), n, S[i], T[i], st, fav, ((base ".jpg") in jpg), \
+                    (d >= 0 ? ",\"d\":" d : "")
+            }
+        }' "$CLIPLOG" -
+}
+
 case "$QUERY_STRING" in
 del=*)
     name=${QUERY_STRING#del=}
@@ -43,30 +78,37 @@ del=*)
     sync
     reply '{"ok":true}'
     ;;
+cleanup=*)
+    # Deletes clips shorter than <seconds> (1-120), never starred, favourite
+    # or recording ones, and only clips whose length the goggles logged.
+    secs=${QUERY_STRING#cleanup=}
+    case "$secs" in "" | *[!0-9]*) reply '{"ok":false,"error":"bad request"}' ;; esac
+    if [ "$REQUEST_METHOD" != "POST" ] || [ "$secs" -lt 1 ] || [ "$secs" -gt 120 ]; then
+        reply '{"ok":false,"error":"bad request"}'
+    fi
+    n=0
+    freed=0
+    for entry in $(scan short "$secs" | $BB tr ' ' ':'); do
+        name=${entry%%:*}
+        size=${entry#*:}
+        valid_clip "$name" || continue
+        rm -f "$DIR/$name" "$DIR/$name.star.txt" "$DIR/${name%.*}.jpg"
+        n=$((n + 1))
+        freed=$((freed + size))
+    done
+    sync
+    reply "{\"ok\":true,\"deleted\":$n,\"freed\":$freed}"
+    ;;
 esac
 
-# df -k columns: filesystem, blocks, used, available, use%, mount
-set -- $($BB df -k "$DIR" 2>/dev/null | tail -n 1)
+# df -kP columns: filesystem, blocks, used, available, use%, mount
+# (-P keeps each filesystem on one line however long its name)
+set -- $($BB df -kP "$DIR" 2>/dev/null | $BB tail -n 1)
 total=${2:-0}
 free=${4:-0}
+case "$total$free" in *[!0-9]*) total=0 free=0 ;; esac
 
-out="{\"total\":$((total * 1024)),\"free\":$((free * 1024)),\"recording\":\"$recording\",\"clips\":["
-first=1
-
-if [ -d "$DIR" ]; then
-    for name in $(cd "$DIR" && $BB ls -t 2>/dev/null); do
-        valid_clip "$name" || continue
-        [ -f "$DIR/$name" ] || continue
-        set -- $($BB stat -c '%s %Y' "$DIR/$name")
-        star=0
-        [ -f "$DIR/$name.star.txt" ] && star=1
-        fav=0
-        case "$name" in hot_*) fav=1 ;; esac
-        thumb=0
-        [ -f "$DIR/${name%.*}.jpg" ] && thumb=1
-        [ $first = 1 ] || out="$out,"
-        first=0
-        out="$out{\"n\":\"$name\",\"s\":$1,\"t\":$2,\"star\":$star,\"fav\":$fav,\"thumb\":$thumb}"
-    done
-fi
-reply "$out]}"
+printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+printf '{"total":%s,"free":%s,"recording":"%s","clips":[' "$((total * 1024))" "$((free * 1024))" "$recording"
+[ -d "$DIR" ] && scan list
+printf ']}\n'
