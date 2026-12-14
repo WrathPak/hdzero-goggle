@@ -1,3 +1,6 @@
+#include <string.h>
+#include <unistd.h>
+#include "core/osd.h"
 #include "ui/ui_main_menu.h"
 
 #include <stdio.h>
@@ -273,6 +276,70 @@ static void menu_reinit(void) {
     }
 }
 
+// The wallpaper behind the menu, and its blurred copy seen through the panel.
+// Both are NULL when there is no wallpaper file.
+static lv_obj_t *wallpaper;
+static lv_obj_t *glass;
+
+static void wallpaper_path(char *buf, const char *name) {
+#if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
+    osd_resource_path(buf, "%s", OSD_RESOURCE_1080, name);
+#else
+    osd_resource_path(buf, "%s", OSD_RESOURCE_720, name);
+#endif
+}
+
+// A full-screen picture behind the panel, and a rounded "glass" layer the
+// size of the panel showing the pre-blurred copy. Real blur is too costly on
+// the goggles, so the frosted look is baked into the second picture.
+static void wallpaper_create(void) {
+    char sharp[128] = "", blur[128] = "";
+    wallpaper_path(sharp, WALLPAPER_IMG);
+    wallpaper_path(blur, WALLPAPER_BLUR_IMG);
+    // Resource paths come back as LVGL file names ("A:/..."); the file system
+    // itself wants them without the drive letter.
+    const char *sharp_fs = strncmp(sharp, "A:", 2) == 0 ? sharp + 2 : sharp;
+    const char *blur_fs = strncmp(blur, "A:", 2) == 0 ? blur + 2 : blur;
+    if (access(sharp_fs, F_OK) != 0 || access(blur_fs, F_OK) != 0)
+        return;
+
+    static char sharp_src[132], blur_src[132];
+    snprintf(sharp_src, sizeof(sharp_src), "A:%s", sharp_fs);
+    snprintf(blur_src, sizeof(blur_src), "A:%s", blur_fs);
+
+    wallpaper = lv_img_create(lv_scr_act());
+    lv_img_set_src(wallpaper, sharp_src);
+    lv_obj_set_pos(wallpaper, 0, 0);
+    lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+
+    const lv_coord_t panel_x = (LV_HOR_RES - THEME_PANEL_W) / 2;
+    glass = lv_obj_create(lv_scr_act());
+    lv_obj_remove_style_all(glass);
+    lv_obj_set_size(glass, THEME_PANEL_W, THEME_PANEL_H);
+    lv_obj_set_pos(glass, panel_x, THEME_PANEL_Y);
+    lv_obj_set_style_radius(glass, THEME_PANEL_RADIUS, 0);
+    lv_obj_set_style_clip_corner(glass, true, 0);
+    lv_obj_clear_flag(glass, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *frost = lv_img_create(glass);
+    lv_img_set_src(frost, blur_src);
+    lv_obj_set_pos(frost, -panel_x, -THEME_PANEL_Y);
+    lv_obj_set_style_img_recolor(frost, THEME_PANEL, 0);
+    lv_obj_set_style_img_recolor_opa(frost, THEME_GLASS_TINT_OPA, 0);
+}
+
+static void wallpaper_show(bool show) {
+    if (!wallpaper)
+        return;
+    if (show) {
+        lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(glass, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(wallpaper, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(glass, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 bool main_menu_is_shown(void) {
     return !lv_obj_has_flag(menu, LV_OBJ_FLAG_HIDDEN);
 }
@@ -284,6 +351,7 @@ void main_menu_show(bool is_show) {
     } else {
         lv_obj_add_flag(menu, LV_OBJ_FLAG_HIDDEN);
     }
+    wallpaper_show(is_show);
 }
 
 // Sidebar groups, in display order. Each page shows under one heading with a
@@ -444,12 +512,13 @@ void main_menu_init(void) {
     main_menu_add_page(&pp_version, GROUP_GENERAL, LV_SYMBOL_DOWNLOAD);
 
     lv_obj_set_style_bg_color(lv_scr_act(), THEME_BACKDROP, 0);
+    wallpaper_create();
 
-    // A rounded panel floating over a dark backdrop.
+    // A rounded panel floating over the wallpaper (or a dark backdrop without one).
     menu = lv_menu_create(lv_scr_act());
     lv_obj_clear_flag(menu, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(menu, THEME_PANEL, 0);
-    lv_obj_set_style_bg_opa(menu, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(menu, wallpaper ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_radius(menu, THEME_PANEL_RADIUS, 0);
     lv_obj_set_style_clip_corner(menu, true, 0);
     lv_obj_set_style_border_width(menu, 1, 0);

@@ -1,0 +1,11 @@
+wallpaper.jpg and wallpaper_blur.jpg (and the FHD/ copies) are renders of the
+"Garagetrack (IlikeBananas-tribute)" whoop course in WebFPVSimulator, with the
+WebFPV branding and the pilot cut-out hidden.
+
+WebFPVSimulator: https://github.com/Mathew-Harvey/WebFPVSimulator
+License: GNU General Public License v3.0 or later. These images are
+distributed under that license, separately from the firmware's own license.
+
+To use your own background, put wallpaper.jpg and wallpaper_blur.jpg (a
+blurred, darker copy) in /resource/OSD/GOGGLE/ on the SD card (FHD/ for
+Goggle 1 and 2). BoxPro size is 1280x720; Goggle 1 and 2 are 1920x1080.
