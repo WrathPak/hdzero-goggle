@@ -247,6 +247,10 @@ static void change_channel_analog(uint8_t channel) {
     pthread_mutex_unlock(&lvgl_mutex);
 }
 
+// The same channel changes for the phone page (core/web_ctl.c).
+void elrs_tune_hdzero(uint8_t band, uint8_t channel) { change_channel_hdzero(band, channel); }
+void elrs_tune_analog(uint8_t channel) { change_channel_analog(channel); }
+
 void elrs_init() {
     sem_init(&response_semaphore, 0, 0);
     input_state = MSP_IDLE;
@@ -389,6 +393,56 @@ void esp32_handler_timeout() {
     }
 }
 
+// Tunes to a frequency in MHz the way the radio's backpack does: HDZero when
+// the frequency is an HDZero channel and HDZero (or Auto Detect) is in use,
+// else the analog receiver. Also used by the phone page (core/web_ctl.c).
+void elrs_tune_freq(uint16_t const freq) {
+    int const freq_index = get_freq_index(freq);
+    const scan_freq_entry_t *entry = find_freq_entry_by_mhz(freq);
+    if (freq_index < 0 && !entry) {
+        LOGE("Invalid frequency %d", freq);
+        return;
+    }
+    bool applied = false;
+    if (entry && entry->hdz_band >= 0 && entry->hdz_channel >= 0 &&
+        (g_source_info.source == SOURCE_HDZERO ||
+         g_setting.source.auto_protocol_detect)) {
+        change_channel_hdzero((uint8_t)entry->hdz_band,
+                              (uint8_t)entry->hdz_channel + 1);
+        applied = true;
+    }
+#if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
+    if (!applied && g_setting.source.auto_protocol_detect &&
+        entry && entry->analog_channel >= 0) {
+        // Auto Detect: analog-capable frequency, no HDZero channel.
+        // Switch to analog from any source (see MSP_SET_BAND_CHAN).
+        change_channel_analog((uint8_t)entry->analog_channel + 1);
+        applied = true;
+    } else if (!applied && g_source_info.source == SOURCE_AV_MODULE) {
+        if (entry && entry->analog_channel >= 0) {
+            change_channel_analog((uint8_t)entry->analog_channel + 1);
+        } else if (freq_index >= 0) {
+            change_channel_analog(freq_index + 1);
+        } else {
+            LOGE("Invalid analog channel for frequency %d", freq);
+        }
+        applied = true;
+    }
+#endif
+    if (!applied && g_source_info.source == SOURCE_HDZERO) {
+        if (freq_index < 0) {
+            LOGE("Invalid HDZero channel for frequency %d", freq);
+            return;
+        }
+        uint8_t const new_ch = hdzero_channel_map[freq_index];
+        if (new_ch == 0) {
+            LOGE("Invalid HDZero channel for frequency %d", freq);
+            return;
+        }
+        channel_channel_hdzero(new_ch);
+    }
+}
+
 void msp_process_packet() {
     if (packet.type == MSP_PACKET_COMMAND) {
         switch (packet.function) {
@@ -453,51 +507,7 @@ void msp_process_packet() {
             msp_send_packet(MSP_GET_FREQ, MSP_PACKET_RESPONSE, sizeof(buf), buf);
         } break;
         case MSP_SET_FREQ: {
-            uint16_t const freq = packet.payload[0] | (uint16_t)packet.payload[1] << 8;
-            int const freq_index = get_freq_index(freq);
-            const scan_freq_entry_t *entry = find_freq_entry_by_mhz(freq);
-            if (freq_index < 0 && !entry) {
-                LOGE("Invalid frequency %d", freq);
-                break;
-            }
-            bool applied = false;
-            if (entry && entry->hdz_band >= 0 && entry->hdz_channel >= 0 &&
-                (g_source_info.source == SOURCE_HDZERO ||
-                 g_setting.source.auto_protocol_detect)) {
-                change_channel_hdzero((uint8_t)entry->hdz_band,
-                                      (uint8_t)entry->hdz_channel + 1);
-                applied = true;
-            }
-#if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
-            if (!applied && g_setting.source.auto_protocol_detect &&
-                entry && entry->analog_channel >= 0) {
-                // Auto Detect: analog-capable frequency, no HDZero channel.
-                // Switch to analog from any source (see MSP_SET_BAND_CHAN).
-                change_channel_analog((uint8_t)entry->analog_channel + 1);
-                applied = true;
-            } else if (!applied && g_source_info.source == SOURCE_AV_MODULE) {
-                if (entry && entry->analog_channel >= 0) {
-                    change_channel_analog((uint8_t)entry->analog_channel + 1);
-                } else if (freq_index >= 0) {
-                    change_channel_analog(freq_index + 1);
-                } else {
-                    LOGE("Invalid analog channel for frequency %d", freq);
-                }
-                applied = true;
-            }
-#endif
-            if (!applied && g_source_info.source == SOURCE_HDZERO) {
-                if (freq_index < 0) {
-                    LOGE("Invalid HDZero channel for frequency %d", freq);
-                    break;
-                }
-                uint8_t const new_ch = hdzero_channel_map[freq_index];
-                if (new_ch == 0) {
-                    LOGE("Invalid HDZero channel for frequency %d", freq);
-                    break;
-                }
-                channel_channel_hdzero(new_ch);
-            }
+            elrs_tune_freq(packet.payload[0] | (uint16_t)packet.payload[1] << 8);
         } break;
         case MSP_GET_REC_STATE: {
             uint8_t buf = dvr_is_recording ? 1 : 0;

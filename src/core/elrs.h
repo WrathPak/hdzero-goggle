@@ -95,6 +95,9 @@ void msp_cancel_await();
 void msp_ht_update(uint16_t pan, uint16_t tilt, uint16_t roll);
 bool msp_channel_update();
 void elrs_send_vtx();
+void elrs_tune_freq(uint16_t freq);
+void elrs_tune_hdzero(uint8_t band, uint8_t channel); // band 0 race / 1 low, channel from 1
+void elrs_tune_analog(uint8_t channel);                // 1..48: A, B, E, F, R, L
 bool vtx_sent_osd_wanted(bool deliberate);
 void vtx_sent_osd_show(bool deliberate);
 
