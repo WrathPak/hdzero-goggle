@@ -66,6 +66,7 @@ static const action_t btnActions[] = {
     {.id = 8, .name = "Toggle source", .functionPtr = &source_toggle},
     {.id = 9, .name = "Cycle source", .functionPtr = &source_cycle},
     {.id = 11, .name = "Send VTX", .functionPtr = &elrs_send_vtx},
+    {.id = 12, .name = "Snapshot", .functionPtr = &dvr_still},
 };
 
 static const action_t rollerActions[] = {

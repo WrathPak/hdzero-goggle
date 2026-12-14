@@ -205,7 +205,13 @@ void record_saveStatus(RecordContext_t *recCtx, RecordStatus_e recStatus) {
     recCtx->statusSaved = recCtx->status;
 }
 
+static int record_takePictureAs(RecordContext_t *recCtx, char *sFile, bool thumb);
 int record_takePicture(RecordContext_t *recCtx, char *sFile) {
+    return record_takePictureAs(recCtx, sFile, true);
+}
+
+// thumb: only the small preview (clip thumbnails); otherwise the full frame.
+static int record_takePictureAs(RecordContext_t *recCtx, char *sFile, bool thumb) {
     int ret = SUCCESS;
 
     LOGD("start");
@@ -221,11 +227,11 @@ int record_takePicture(RecordContext_t *recCtx, char *sFile) {
     jencIO.viDev = recCtx->vv->viDev;
     jencIO.viChn = recCtx->vv->viChn + 1;
     jencIO.sFile = sFile;
-    jencIO.bThumb = true;
+    jencIO.bThumb = thumb;
 
     jencCfg.width = VI_WIDTH;
     jencCfg.height = VI_HEIGHT;
-    jencCfg.quality = 60;
+    jencCfg.quality = thumb ? 60 : 90;
     jencCfg.thumbnailWidth = VE_thumbWIDTH;
     jencCfg.thumbnailHeight = VE_thumbHEIGHT;
     jencCfg.thunbnailQuality = VE_thumbQUALITY;
@@ -1128,6 +1134,19 @@ static bool record_control_run(RecordContext_t *ctx) {
         error = record_close_error;
         if (ctx->ff) error = EBUSY;
         break;
+    case RECORD_SNAPSHOT: {
+        // A still of the live picture, beside the clips: snap-<date>-<time>.jpg.
+        // Only while recording, when the capture pipeline is running.
+        if (!ctx->ff || !ctx->vv || !record_isGoing(ctx->vv)) { error = EAGAIN; break; }
+        char path[256];
+        time_t const t = time(NULL);
+        struct tm tmv;
+        localtime_r(&t, &tmv);
+        snprintf(path, sizeof(path), "%ssnap-%04d%02d%02d-%02d%02d%02d.jpg", ctx->params.packPath,
+                 tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+        if (record_takePictureAs(ctx, path, false) != 0) error = EIO;
+        break;
+    }
     default: break;
     }
     // A refused command leaves the recorder on the config it last accepted, so

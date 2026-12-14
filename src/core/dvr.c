@@ -49,7 +49,7 @@ typedef struct {
     char label[REC_labelMAXLEN];
 } dvr_snapshot_t;
 static struct {
-    bool desired, live_stop, pause, paused, resuming, star, initialized, confirmed_idle;
+    bool desired, live_stop, pause, paused, resuming, star, still, initialized, confirmed_idle;
     unsigned stop, stopped, vi_generation;
     video_resolution_t vi;
     dvr_snapshot_t snapshot;
@@ -677,7 +677,9 @@ static void *dvr_worker(void *unused) {
         unsigned epoch = control.stop, vi_generation = control.vi_generation;
         video_resolution_t vi = control.vi;
         dvr_snapshot_t snapshot = control.snapshot;
+        bool still = control.still;
         control.star = false;
+        control.still = false;
         pthread_mutex_unlock(&dvr_mutex);
         error = 0;
         if (stop || pause) {
@@ -766,6 +768,11 @@ static void *dvr_worker(void *unused) {
                 }
             }
         } else if (star) dvr_write_star();
+        else if (still) {
+            int const r = control_transaction(queue, RECORD_SNAPSHOT, epoch, &reply, DVR_ACK_ABANDON_S);
+            if (r) LOGW("DVR snapshot refused: %d", r);
+            if (r < 0) error = r;
+        }
         else if (dvr_trace_enabled() != recorder_trace_enabled || monotonic_seconds() - last_health >= 1) {
             // Also while idle, so a replaced recorder is found before the next transition.
             // Carry Logging changes without waiting for another DVR operation.
@@ -831,6 +838,19 @@ void dvr_init(void) {
 void dvr_update_vi_conf(video_resolution_t fmt) {
     pthread_mutex_lock(&dvr_mutex);
     if (fmt != control.vi) { control.vi = fmt; control.vi_generation++; }
+    pthread_mutex_unlock(&dvr_mutex);
+}
+
+// Still picture of the live video, saved beside the clips. Only while
+// recording; at most one every two seconds.
+void dvr_still(void) {
+    static unsigned last;
+    unsigned const now = monotonic_seconds();
+    if (last && now - last < 2)
+        return;
+    last = now;
+    pthread_mutex_lock(&dvr_mutex);
+    control.still = dvr_is_recording;
     pthread_mutex_unlock(&dvr_mutex);
 }
 

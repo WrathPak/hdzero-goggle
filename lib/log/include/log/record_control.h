@@ -9,7 +9,7 @@
 #define RECORD_CONTROL_MAGIC 0x48445202u
 #define RECORD_CONTROL_PATH 160
 enum record_control_command { RECORD_HELLO = 1, RECORD_START, RECORD_STOP, RECORD_LIVE_STOP,
-                              RECORD_CONFIG, RECORD_PAUSE };
+                              RECORD_CONFIG, RECORD_PAUSE, RECORD_SNAPSHOT };
 typedef struct {
     long type;
     uint32_t magic, owner, cookie, sequence, command;

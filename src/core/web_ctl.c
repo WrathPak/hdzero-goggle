@@ -97,6 +97,10 @@ static int apply_locked(const char *key, const char *value, const char **msg) {
             return -1;
         g_setting.record.naming = (setting_record_naming_t)v;
         ini_putl("record", "naming", v, SETTING_INI);
+    } else if (!strcmp(key, "snapshot")) {
+        if (!dvr_is_recording)
+            return -1;
+        dvr_still();
     } else if (!strcmp(key, "record.manual")) {
         if (!parse_bool(value, &b))
             return -1;
