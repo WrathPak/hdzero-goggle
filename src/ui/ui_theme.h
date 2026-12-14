@@ -111,8 +111,8 @@ LV_FONT_DECLARE(inter_semibold_36);
 // Sized for the pages' current 1053x900 views; shrinks to the design's
 // 1280x784 once every page uses the new layout.
 #define THEME_PANEL_W        1472
-#define THEME_PANEL_H        904
-#define THEME_PANEL_Y        104
+#define THEME_PANEL_H        940
+#define THEME_PANEL_Y        100
 #define THEME_PANEL_RADIUS   40
 #define THEME_SIDEBAR_W      360
 #define THEME_SIDEBAR_PAD_X  20
@@ -135,7 +135,7 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_KNOB_PAD       10
 #define THEME_SWITCH_W       60
 #define THEME_SWITCH_H       36
-#define THEME_HINT_Y         1030
+#define THEME_HINT_Y         1046
 #define THEME_STATUS_H       52
 #define THEME_STATUS_Y       40
 #define THEME_STATUS_PAD_X   26
