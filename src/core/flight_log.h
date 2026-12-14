@@ -41,9 +41,10 @@ typedef struct {
     long longest;
 } flight_stats_t;
 
-// Formats one log line (with newline) into buf. channel and clip may be "".
+// Formats one log line (with newline) into buf. channel, clip and quad may be "".
+// quad, when not "", is added as a fifth field.
 int flight_log_format(char *buf, size_t size, time_t start, long seconds,
-                      const char *channel, const char *clip);
+                      const char *channel, const char *clip, const char *quad);
 
 // Adds up the lines whose start date begins with day ("2026-12-14"), or every
 // line when day is NULL. Ignores malformed lines.

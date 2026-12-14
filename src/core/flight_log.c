@@ -1,31 +1,39 @@
 #include "core/flight_log.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
-static void clean_field(char *out, size_t size, const char *in) {
+static void clean_field_sp(char *out, size_t size, const char *in, bool space) {
     // The log is comma separated: keep fields to safe characters.
     size_t n = 0;
     for (; in && *in && n + 1 < size; in++) {
         char const c = *in;
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-            c == '.' || c == '_' || c == '-' || c == '/')
+            c == '.' || c == '_' || c == '-' || c == '/' || (space && c == ' ' && n > 0 && out[n - 1] != ' '))
             out[n++] = c;
     }
+    while (n > 0 && out[n - 1] == ' ')
+        n--;
     out[n] = '\0';
 }
 
+static void clean_field(char *out, size_t size, const char *in) {
+    clean_field_sp(out, size, in, false);
+}
+
 int flight_log_format(char *buf, size_t size, time_t start, long seconds,
-                      const char *channel, const char *clip) {
+                      const char *channel, const char *clip, const char *quad) {
     struct tm tm;
     localtime_r(&start, &tm);
-    char ch[16], cl[96];
+    char ch[16], cl[96], qd[24];
     clean_field(ch, sizeof(ch), channel);
     const char *slash = clip ? strrchr(clip, '/') : NULL;
     clean_field(cl, sizeof(cl), slash ? slash + 1 : clip);
-    return snprintf(buf, size, "%04d-%02d-%02d %02d:%02d:%02d,%ld,%s,%s\n",
+    clean_field_sp(qd, sizeof(qd), quad, true); // quad names keep their spaces
+    return snprintf(buf, size, "%04d-%02d-%02d %02d:%02d:%02d,%ld,%s,%s%s%s\n",
                     tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
-                    tm.tm_hour, tm.tm_min, tm.tm_sec, seconds, ch, cl);
+                    tm.tm_hour, tm.tm_min, tm.tm_sec, seconds, ch, cl, qd[0] ? "," : "", qd);
 }
 
 int clip_log_format(char *buf, size_t size, const char *clip, long seconds) {
@@ -64,6 +72,7 @@ void flight_log_sum(FILE *f, const char *day, flight_stats_t *out) {
 }
 
 #ifndef FLIGHT_LOG_NO_PATHS
+#include "core/quad_profile.h"
 #include <sys/stat.h>
 
 #include "core/common.hh"
@@ -127,7 +136,7 @@ static void signal_sample(FILE **sig, const char *clip, long secs) {
 void flight_log_tick(void) {
     static bool was = false;
     static time_t start;
-    static char channel[16], clip[96];
+    static char channel[16], clip[96], quad[QUAD_NAME_LEN];
     static FILE *sig = NULL;
     static int ticks = 0;
 
@@ -135,6 +144,7 @@ void flight_log_tick(void) {
     if (now && !was) {
         start = time(NULL);
         current_channel(channel, sizeof(channel));
+        quad_active(quad, sizeof(quad));
         clip[0] = '\0';
         ticks = 0;
     }
@@ -164,7 +174,7 @@ void flight_log_tick(void) {
             log_path(path, sizeof(path));
             FILE *f = fopen(path, "a");
             if (f) {
-                flight_log_format(line, sizeof(line), start, seconds, channel, clip);
+                flight_log_format(line, sizeof(line), start, seconds, channel, clip, quad);
                 fputs(line, f);
                 fclose(f);
             }

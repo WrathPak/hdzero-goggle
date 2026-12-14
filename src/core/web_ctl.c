@@ -25,6 +25,7 @@
 #include "core/flight_log.h"
 #include "core/gh_update.h"
 #include "core/image_presets.h"
+#include "core/quad_profile.h"
 #include "core/recent_channels.h"
 #include "core/osd.h"
 #include "core/scan_core.h"
@@ -296,6 +297,31 @@ int web_ctl_apply(const char *key, const char *value, const char **msg) {
         return 0;
     }
 #endif
+    if (!strcmp(key, "quad.save")) {
+        if (!quad_save(value, msg))
+            return -1;
+        *msg = "ok";
+        return 0;
+    }
+    if (!strcmp(key, "quad.delete")) {
+        if (!quad_delete(value)) {
+            *msg = "no such quad";
+            return -1;
+        }
+        *msg = "ok";
+        return 0;
+    }
+    if (!strcmp(key, "quad.use")) {
+        recent_channel_t ch;
+        pthread_mutex_lock(&lvgl_mutex);
+        bool const ok = quad_use(value, &ch, msg);
+        pthread_mutex_unlock(&lvgl_mutex);
+        if (!ok)
+            return -1;
+        recent_tune(&ch);
+        *msg = "ok";
+        return 0;
+    }
     if (!strcmp(key, "rec")) {
         if (!strcmp(value, "stop")) {
             dvr_cmd(DVR_STOP);
@@ -429,6 +455,23 @@ static void write_state(void) {
             fprintf(f, ",\"k\":\"hdz\",\"v\":\"%d.%d\"}", recent.item[i].band, recent.item[i].ch);
     }
     fprintf(f, "]");
+    // quad profiles and the one flying now
+    quad_profile_t quads[QUAD_MAX];
+    int const nq = quad_list(quads);
+    fprintf(f, ",\"quads\":[");
+    for (int i = 0; i < nq; i++) {
+        char label[16];
+        recent_label(&quads[i].ch, label, sizeof(label));
+        fprintf(f, "%s{\"n\":", i ? "," : "");
+        json_str(f, quads[i].name);
+        fprintf(f, ",\"ch\":");
+        json_str(f, label);
+        fprintf(f, "}");
+    }
+    char quad_now[QUAD_NAME_LEN];
+    quad_active(quad_now, sizeof(quad_now));
+    fprintf(f, "],\"quad\":");
+    json_str(f, quad_now);
     fprintf(f, ",\"update\":");
     json_str(f, update_tag); // "" when up to date or not known
     fprintf(f, ",\"today\":{\"flights\":%d,\"seconds\":%ld,\"longest\":%ld}}\n", today.flights, today.seconds, today.longest);

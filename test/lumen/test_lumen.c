@@ -14,6 +14,7 @@
 #include "core/battery_eta.h"
 #include "core/version_cmp.h"
 #include "core/recent_channels.h"
+#include "core/quad_profile.h"
 #include "core/image_presets.h"
 #include <time.h>
 
@@ -231,10 +232,12 @@ static void test_flights(void) {
     tzset();
     char line[200];
     time_t const t = 1797260531; // 2026-12-14 15:02:11 UTC
-    flight_log_format(line, sizeof(line), t, 183, "R1", "/mnt/extsd/DCIM/100HDZRO/hdz_012.mp4");
+    flight_log_format(line, sizeof(line), t, 183, "R1", "/mnt/extsd/DCIM/100HDZRO/hdz_012.mp4", "");
     CHECK(strcmp(line, "2026-12-14 15:02:11,183,R1,hdz_012.mp4\n") == 0);
-    flight_log_format(line, sizeof(line), t, 7, "F,4\"", NULL); // separators dropped
+    flight_log_format(line, sizeof(line), t, 7, "F,4\"", NULL, NULL); // separators dropped
     CHECK(strcmp(line, "2026-12-14 15:02:11,7,F4,\n") == 0);
+    flight_log_format(line, sizeof(line), t, 95, "R3", "hdz_013.mp4", "5in, freestyle");
+    CHECK(strcmp(line, "2026-12-14 15:02:11,95,R3,hdz_013.mp4,5in freestyle\n") == 0);
 
     FILE *f = tmpfile();
     fputs("2026-12-13 20:00:00,300,R2,a.mp4\n"
@@ -273,6 +276,35 @@ static void test_image_presets(void) {
     CHECK(b == 78 && s == 0 && c == 0); // clamped both ways
     image_preset_values(9, 39, 28, 25, &b, &s, &c);
     CHECK(b == 39 && s == 28 && c == 25); // unknown preset: Normal
+}
+
+// Quad profiles: one ini line each.
+static void test_quad_profiles(void) {
+    char name[QUAD_NAME_LEN];
+    quad_clean_name(name, sizeof(name), "  5\" Freestyle, \"rip\"\n ");
+    CHECK(!strcmp(name, "5 Freestyle rip"));
+    quad_clean_name(name, sizeof(name), "5in__Freestyle_");
+    CHECK(!strcmp(name, "5in Freestyle"));
+    quad_clean_name(name, sizeof(name), "a very long quad name that goes on");
+    CHECK(strlen(name) == 20 && !strcmp(name, "a very long quad nam"));
+
+    quad_profile_t q;
+    CHECK(quad_parse("Whoop,h1.2,0,1,", &q));
+    CHECK(!strcmp(q.name, "Whoop") && !q.ch.analog && q.ch.band == 1 && q.ch.ch == 2 && !q.osd && q.audio && !q.logo[0]);
+    CHECK(quad_parse("Cine,a33,1,0,my logo, v2.png", &q));
+    CHECK(q.ch.analog && q.ch.ch == 33 && q.osd && !q.audio && !strcmp(q.logo, "my logo, v2.png"));
+    CHECK(quad_parse("Old,h0.4,1,1", &q) && !q.logo[0]); // no logo field
+    CHECK(!quad_parse("NoChan,x,1,1,", &q));
+    CHECK(!quad_parse(",h0.1,1,1,", &q)); // no name
+    CHECK(!quad_parse("Bad,h0.1,2,1,", &q));
+    CHECK(!quad_parse("Short,h0.1", &q));
+
+    char line[160];
+    quad_parse("Cine,a33,1,0,my logo, v2.png", &q);
+    quad_format(&q, line, sizeof(line));
+    CHECK(!strcmp(line, "Cine,a33,1,0,my logo, v2.png"));
+    quad_profile_t back;
+    CHECK(quad_parse(line, &back) && !memcmp(&back.ch, &q.ch, sizeof(q.ch)) && !strcmp(back.logo, q.logo));
 }
 
 // Recent channels: newest first, no repeats, five at most.
@@ -389,6 +421,7 @@ int main(void) {
     test_battery_eta();
     test_version_cmp();
     test_recent_channels();
+    test_quad_profiles();
     test_image_presets();
     test_flights();
     test_spectrum();

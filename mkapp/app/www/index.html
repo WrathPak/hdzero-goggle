@@ -90,6 +90,11 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .chgrid button.wait{background:var(--accent);animation:pulse .9s ease-in-out infinite alternate}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cardhead h3{margin:0;font-size:17px;font-weight:600}
+.quads{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.quads span{font-size:13px;color:var(--dim);margin-right:2px}
+.quads button{border:0;border-radius:999px;padding:7px 14px;background:var(--control);font-weight:600;font-size:14px;-webkit-user-select:none;user-select:none}
+.quads button.on{background:var(--accent)}
+.quads button.add{background:none;color:var(--accent);padding:7px 6px}
 .recent{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--hair)}
 .recent span{font-size:13px;color:var(--dim);margin-right:2px}
 .recent button{border:0;border-radius:999px;padding:7px 14px;background:var(--control);font-weight:600;font-size:14px}
@@ -211,6 +216,7 @@ body.away section{opacity:.35;pointer-events:none}
     <div class="card">
       <div class="cardhead"><h3>Channel</h3>
         <div class="seg small" id="proto"><button data-p="hdz">HDZero</button><button data-p="analog">Analog</button></div></div>
+      <div class="quads" id="quads"></div>
       <div class="bands" id="bands"></div>
       <div class="chgrid" id="chgrid"></div>
       <div class="recent" id="recent" hidden></div>
@@ -354,6 +360,22 @@ function drawSpec(j){
 }
 $('specbtn').onclick=()=>{if(specOn){specStop();return}specOn=true;$('specbody').hidden=false;$('specbtn').textContent='Stop';$('specnote').textContent='Starting…';specPoll()};
 
+// Quad profiles: tap to switch (channel, OSD, audio and logo), hold to delete.
+let quadSig='';
+function renderQuads(s){
+  const ql=s.quads||[],sig=JSON.stringify([ql,s.quad]);if(sig==quadSig)return;quadSig=sig;
+  const b=$('quads');b.replaceChildren(el('span','','Quad'));
+  for(const q of ql){const x=el('button',q.n==s.quad?'on':'',q.n);x.title=q.ch;
+    let held=0,t;x.onpointerdown=()=>{held=0;t=setTimeout(()=>{held=1;
+      if(confirm('Delete the '+q.n+' profile?'))send('quad.delete',q.n.replace(/ /g,'_'))},650)};
+    x.onpointerup=x.onpointerleave=()=>clearTimeout(t);x.oncontextmenu=e=>e.preventDefault();
+    x.onclick=async()=>{if(held)return;if(await send('quad.use',q.n.replace(/ /g,'_')))toast(q.n+' · '+q.ch)};b.append(x)}
+  const add=el('button','add',ql.length?'+ Save':'+ Save this quad');
+  add.onclick=async()=>{let n=prompt('Name for this quad (saves its channel, OSD, audio and logo)',s.quad||'');
+    if(n==null)return;n=n.replace(/[^A-Za-z0-9 .:-]/g,'').trim().slice(0,20);if(!n)return;
+    if(await send('quad.save',n.replace(/ /g,'_')))toast('Saved '+n)};
+  b.append(add)
+}
 function tune(c){pending={k:c.k,v:c.v,label:c.label,f:c.f,until:Date.now()+10000};renderLive();send(c.k,c.v)}
 
 function renderLive(){
@@ -366,6 +388,7 @@ function renderLive(){
   $('chname').textContent=pending?pending.label:(s.channel||'—');
   $('chfreq').textContent=pending?(pending.f?pending.f+' MHz':''):s.freq?s.freq+' MHz':'';
   $('recnote').textContent=pending?'Switching…':s.auto_detect?'Auto Detect on':'';
+  renderQuads(s);
   // channels flown recently, newest first: one tap back to them
   const rc=$('recent'),rl=s.recent||[];rc.hidden=!rl.length;rc.replaceChildren(el('span','','Recent'));
   for(const r of rl){const b=el('button',r.l==s.channel?'on':'',r.l);b.onclick=()=>tune({k:r.k,v:r.v,label:r.l,f:0});rc.append(b)}

@@ -113,8 +113,7 @@ static void ensure_loaded(void) {
     loaded = true;
 }
 
-// The channel the goggles show now, if any.
-static bool current(recent_channel_t *c) {
+bool recent_current(recent_channel_t *c) {
     if (g_source_info.source == SOURCE_HDZERO) {
         c->analog = false;
         c->band = g_setting.source.hdzero_band == SETTING_SOURCES_HDZERO_BAND_LOWBAND ? 1 : 0;
@@ -144,7 +143,7 @@ void recent_channels_tick(void) {
     static recent_channel_t watching;
     static int ticks = 0;
     recent_channel_t c;
-    if (!current(&c) || !video_ok()) {
+    if (!recent_current(&c) || !video_ok()) {
         ticks = 0;
         return;
     }
@@ -165,7 +164,7 @@ void recent_channels_tick(void) {
     pthread_mutex_unlock(&lock);
 }
 
-static void tune(const recent_channel_t *c) {
+void recent_tune(const recent_channel_t *c) {
     if (c->analog) {
 #if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
         elrs_tune_analog(c->ch);
@@ -179,14 +178,14 @@ void recent_channels_cycle(void) {
     pthread_mutex_lock(&lock);
     ensure_loaded();
     recent_channel_t now;
-    const recent_channel_t *next = recent_next(&list, current(&now) ? &now : NULL);
+    const recent_channel_t *next = recent_next(&list, recent_current(&now) ? &now : NULL);
     recent_channel_t pick;
     bool const go = next != NULL;
     if (go)
         pick = *next;
     pthread_mutex_unlock(&lock);
     if (go)
-        tune(&pick);
+        recent_tune(&pick);
 }
 
 int recent_channels_get(recent_list_t *out) {

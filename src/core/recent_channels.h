@@ -39,6 +39,10 @@ void recent_save(const recent_list_t *l, char *buf, size_t size);
 const recent_channel_t *recent_next(const recent_list_t *l, const recent_channel_t *current);
 
 #ifndef RECENT_NO_DEVICE
+// The channel the goggles are on now; false when on neither HDZero nor analog.
+bool recent_current(recent_channel_t *c);
+// Tunes there (without the LVGL lock held).
+void recent_tune(const recent_channel_t *c);
 // Notes the channel once video has held on it for 5 s; call every 250 ms.
 void recent_channels_tick(void);
 // Tunes to the next recent channel (the goggle button action).
