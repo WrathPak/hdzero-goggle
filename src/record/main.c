@@ -15,6 +15,7 @@
 #include <minIni.h>
 
 #include "avshare.h"
+#include "clip_sync.h"
 #include "confparser.h"
 #include "overlay.h"
 #include "disk.h"
@@ -269,6 +270,7 @@ static void record_closeFile(RecordContext_t *recCtx, const char *reason) {
     rec_dbg_log("record_close begin reason=%s file='%s' frames=%u bytes=%llu",
                 reason, filePath, recCtx->nbFramesTotal,
                 (unsigned long long)bytes);
+    clip_sync_set(NULL);
     FFPackCloseResult_t result = ffpack_close(recCtx->ff);
     if (result.flush < 0 || result.trailer < 0 || result.io < 0) record_close_error = EIO;
     recCtx->ff = NULL;
@@ -459,6 +461,7 @@ int record_start(RecordContext_t *recCtx) {
     if (ret != SUCCESS) {
         goto failed;
     }
+    clip_sync_set(sFile);
 
     ret = vi2venc_start(recCtx->vv, NULL);
     if (ret != SUCCESS) {
@@ -611,6 +614,7 @@ bool record_pack(RecordContext_t *recCtx) {
     if (ffpack_start(ff) != 0) {
         goto failed;
     }
+    clip_sync_set(sFile);
 
     recCtx->ff = ff;
     recCtx->tickBegin = get_tickCount();

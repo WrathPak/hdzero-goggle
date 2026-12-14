@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
+#include "mp4_frag.h"
 #include "ffpack.h"
 
 #define FFPack_bufSIZE  65535
@@ -315,7 +316,13 @@ int ffpack_start(FFPack_t* ff)
 
     //ffpack_dumpTimebase(ff);
 
-    ret = avformat_write_header(ff->ofmtContext, NULL);
+    AVDictionary *opts = NULL;
+    if (mp4_frag_applies(ff->ofmtContext->oformat->name)) {
+        av_dict_set(&opts, "movflags", MP4_FRAG_MOVFLAGS, 0);
+        av_dict_set(&opts, "frag_duration", MP4_FRAG_DURATION, 0);
+    }
+    ret = avformat_write_header(ff->ofmtContext, &opts);
+    av_dict_free(&opts);
     if (ret < 0)
     {
         ff_printerr("failed: ", ret);

@@ -66,7 +66,7 @@ const setting_t g_setting_defaults = {
     },
     .record = {
         .mode_manual = false,
-        .format_ts = true,
+        .format_ts = false, // MP4: crash-safe since fragmented MP4 (src/record/mp4_frag.h)
         .bitrate_scale = SETTING_RECORD_BITRATE_SCALE_NORMAL,
         .osd = true,
         .audio = true,
