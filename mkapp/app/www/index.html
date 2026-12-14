@@ -389,22 +389,28 @@ async function spotStart(){
   if(!MSE){note.textContent='This browser can’t play the live view (iPhone needs iOS 17.1 or later).';return}
   const ms=new MSE();v.disableRemotePlayback=true;v.src=URL.createObjectURL(ms);
   await new Promise(r=>ms.addEventListener('sourceopen',r,{once:true}));
-  let sb=null,sps=null,pps=null,ms0=null,held=null;
+  let sb=null,sps=null,pps=null,initKey='',started=false,held=null,t=0;
   const pump=()=>{if(!sb||sb.updating||!me.q.length||me.stop)return;try{sb.appendBuffer(me.q.shift())}catch(e){me.q.length=0}};
   const emit=(f,next)=>{const body=cat(...nals(f.data).filter(n=>{const t=n[0]&31;return t!=7&&t!=8&&t!=9}).flatMap(n=>[be32(n.length),n]));
-    const dur=next?Math.min(9000,Math.max(1,(next.ms-f.ms)*90)):3000;me.q.push(mp4Frag(++me.seq,(f.ms-ms0)*90,dur,f.type==1,body));pump()};
+    // The goggles restart their encoder (and its clock) when the source
+    // changes, so the timeline here only ever moves forward.
+    const gap=next?next.ms-f.ms:0,dur=gap>0&&gap<300?gap*90:3000;me.q.push(mp4Frag(++me.seq,t,dur,f.type==1,body));t+=dur;pump()};
   const onFrame=f=>{
     if(f.type==4){for(const n of nals(f.data)){const t=n[0]&31;if(t==7)sps=n;else if(t==8)pps=n}
-      if(!sb&&sps&&pps){const codec='avc1.'+[sps[1],sps[2],sps[3]].map(x=>x.toString(16).padStart(2,'0')).join('');
-        sb=ms.addSourceBuffer('video/mp4; codecs="'+codec+'"');sb.mode='segments';sb.addEventListener('updateend',()=>{tidy();pump()});
-        me.q.push(mp4Init(sps,pps,1280,720))}
+      if(!sps||!pps)return;
+      if(!sb){const codec='avc1.'+[sps[1],sps[2],sps[3]].map(x=>x.toString(16).padStart(2,'0')).join('');
+        sb=ms.addSourceBuffer('video/mp4; codecs="'+codec+'"');sb.mode='segments';sb.addEventListener('updateend',()=>{tidy();pump()})}
+      const key=Array.from(sps).join()+'/'+Array.from(pps).join();
+      if(key!=initKey){initKey=key;if(held){emit(held,null);held=null}me.q.push(mp4Init(sps,pps,1280,720));pump()}
       return}
-    if(!sb)return;if(ms0==null){if(f.type!=1)return;ms0=f.ms}
-    if(f.ms<ms0){ms0=f.ms;held=null} // the goggles restarted the stream
+    if(!sb)return;if(!started){if(f.type!=1)return;started=true}
     if(held)emit(held,f);held=f};
   const tidy=()=>{const b=sb.buffered;if(!b.length)return;const end=b.end(b.length-1);
     if(v.paused)v.play().catch(()=>{});
-    if(end-v.currentTime>0.6)v.currentTime=end-0.1; // stay at the live edge
+    // Stay near the live edge: speed up a little when behind, and only jump
+    // (which waits for the next key frame) when far behind.
+    const lag=end-v.currentTime;
+    if(lag>2)v.currentTime=end-0.2;else v.playbackRate=lag>0.5?1.15:lag>0.25?1.05:1;
     note.textContent='Live';
     if(!sb.updating&&v.currentTime-b.start(0)>20)sb.remove(b.start(0),v.currentTime-5)};
   try{
