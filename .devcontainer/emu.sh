@@ -86,6 +86,8 @@ do_shot() {
     fi
     import -window root -display "$DISPLAY_NUM" "$OUT_DIR/${name}.png" 2>"$LOG_DIR/import.log" \
         || { xwd -root -display "$DISPLAY_NUM" | convert xwd:- "$OUT_DIR/${name}.png"; }
+    # CPU time the app used (clock ticks), for comparing changes.
+    awk '{print "app_cpu_ticks", $14 + $15}' "/proc/$(pgrep -n HDZGOGGLE)/stat" 2>/dev/null || true
     kill "$app_pid" 2>/dev/null || true
     kill "$xvfb_pid" 2>/dev/null || true
     echo "wrote $OUT_DIR/${name}.png"
