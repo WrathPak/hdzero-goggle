@@ -7,6 +7,7 @@
 #include "core/app_state.h"
 #include "core/common.hh"
 #include "core/dvr.h"
+#include "core/recent_channels.h"
 #include "core/elrs.h"
 #include "core/ht.h"
 #include "core/input_device.h"
@@ -67,6 +68,7 @@ static const action_t btnActions[] = {
     {.id = 9, .name = "Cycle source", .functionPtr = &source_cycle},
     {.id = 11, .name = "Send VTX", .functionPtr = &elrs_send_vtx},
     {.id = 12, .name = "Snapshot", .functionPtr = &dvr_still},
+    {.id = 13, .name = "Recent channel", .functionPtr = &recent_channels_cycle},
 };
 
 static const action_t rollerActions[] = {

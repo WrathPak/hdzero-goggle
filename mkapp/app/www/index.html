@@ -90,6 +90,10 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .chgrid button.wait{background:var(--accent);animation:pulse .9s ease-in-out infinite alternate}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cardhead h3{margin:0;font-size:17px;font-weight:600}
+.recent{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--hair)}
+.recent span{font-size:13px;color:var(--dim);margin-right:2px}
+.recent button{border:0;border-radius:999px;padding:7px 14px;background:var(--control);font-weight:600;font-size:14px}
+.recent button.on{background:var(--accent)}
 .update{background:rgba(48,209,88,.12);border:1px solid rgba(48,209,88,.3);color:var(--text,#fff);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;font-size:14px}
 .update b{color:var(--green)}
 .vitals{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -209,6 +213,7 @@ body.away section{opacity:.35;pointer-events:none}
         <div class="seg small" id="proto"><button data-p="hdz">HDZero</button><button data-p="analog">Analog</button></div></div>
       <div class="bands" id="bands"></div>
       <div class="chgrid" id="chgrid"></div>
+      <div class="recent" id="recent" hidden></div>
     </div>
     <div class="card" id="speccard" hidden>
       <div class="cardhead"><h3>Spectrum</h3><button class="btn blue" id="specbtn">Scan</button></div>
@@ -359,8 +364,11 @@ function renderLive(){
   const lv=$('live');lv.className='live'+(s.video?' on':'');lv.lastChild.textContent=s.recording?'Recording':s.video?'Live video':'In menus';
   $('bigch').classList.toggle('wait',!!pending);
   $('chname').textContent=pending?pending.label:(s.channel||'—');
-  $('chfreq').textContent=pending?pending.f+' MHz':s.freq?s.freq+' MHz':'';
+  $('chfreq').textContent=pending?(pending.f?pending.f+' MHz':''):s.freq?s.freq+' MHz':'';
   $('recnote').textContent=pending?'Switching…':s.auto_detect?'Auto Detect on':'';
+  // channels flown recently, newest first: one tap back to them
+  const rc=$('recent'),rl=s.recent||[];rc.hidden=!rl.length;rc.replaceChildren(el('span','','Recent'));
+  for(const r of rl){const b=el('button',r.l==s.channel?'on':'',r.l);b.onclick=()=>tune({k:r.k,v:r.v,label:r.l,f:0});rc.append(b)}
   // a newer Lumen release on GitHub (the goggles check when on home Wi-Fi)
   const un=$('updnote');un.hidden=!s.update;
   if(s.update){un.replaceChildren(el('b','',s.update+' is out.'),document.createTextNode(' On the goggles: Firmware, then Get from GitHub to save it to the SD card.'))}

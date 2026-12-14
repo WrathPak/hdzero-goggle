@@ -13,6 +13,7 @@
 #include "record/rolling.h"
 #include "core/battery_eta.h"
 #include "core/version_cmp.h"
+#include "core/recent_channels.h"
 #include <time.h>
 
 #include <arpa/inet.h>
@@ -258,6 +259,53 @@ static void test_flights(void) {
     CHECK(signal_score(0xFF) == 0);
 }
 
+// Recent channels: newest first, no repeats, five at most.
+static void test_recent_channels(void) {
+    recent_channel_t c;
+    CHECK(recent_parse("h0.3", &c) && !c.analog && c.band == 0 && c.ch == 3);
+    CHECK(recent_parse("h1.8", &c) && c.band == 1 && c.ch == 8);
+    CHECK(recent_parse("a12", &c) && c.analog && c.ch == 12);
+    CHECK(!recent_parse("h1.9", &c));  // low band has 8
+    CHECK(!recent_parse("h0.13", &c));
+    CHECK(!recent_parse("a49", &c));
+    CHECK(!recent_parse("h0.3x", &c));
+    CHECK(!recent_parse("", &c));
+
+    recent_list_t l;
+    recent_load(&l, "h0.3,a12,bogus,h0.3,h1.1");
+    CHECK(l.count == 3); // bad and repeated codes dropped
+    char csv[64];
+    recent_save(&l, csv, sizeof(csv));
+    CHECK(!strcmp(csv, "h0.3,a12,h1.1"));
+
+    recent_parse("a12", &c);
+    CHECK(recent_push(&l, &c)); // moves to the front
+    recent_save(&l, csv, sizeof(csv));
+    CHECK(!strcmp(csv, "a12,h0.3,h1.1"));
+    CHECK(!recent_push(&l, &c)); // already newest
+
+    const char *more[] = {"h0.1", "h0.2", "h0.4"};
+    for (int i = 0; i < 3; i++) {
+        recent_parse(more[i], &c);
+        recent_push(&l, &c);
+    }
+    recent_save(&l, csv, sizeof(csv));
+    CHECK(!strcmp(csv, "h0.4,h0.2,h0.1,a12,h0.3")); // oldest (h1.1) dropped
+
+    // cycling: from the newest to the next, wrapping round
+    recent_parse("h0.4", &c);
+    CHECK(recent_next(&l, &c) == &l.item[1]);
+    recent_parse("h0.3", &c);
+    CHECK(recent_next(&l, &c) == &l.item[0]);
+    recent_parse("h1.5", &c); // not in the list: newest
+    CHECK(recent_next(&l, &c) == &l.item[0]);
+    recent_load(&l, "h0.3");
+    recent_parse("h0.3", &c);
+    CHECK(recent_next(&l, &c) == NULL);
+    recent_load(&l, "");
+    CHECK(recent_next(&l, NULL) == NULL);
+}
+
 // Update notice: release tag against the installed version.
 static void test_version_cmp(void) {
     CHECK(version_is_newer("v1.0.1-lumen", "1.0.0-lumen-7ac5fa9"));
@@ -324,6 +372,7 @@ int main(void) {
     test_rolling_names();
     test_battery_eta();
     test_version_cmp();
+    test_recent_channels();
     test_flights();
     test_spectrum();
     test_mdns();

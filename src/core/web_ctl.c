@@ -24,6 +24,7 @@
 #include "core/battery_eta.h"
 #include "core/flight_log.h"
 #include "core/gh_update.h"
+#include "core/recent_channels.h"
 #include "core/osd.h"
 #include "core/scan_core.h"
 #include "core/settings.h"
@@ -393,6 +394,21 @@ static void write_state(void) {
 
     char update_tag[48] = "";
     gh_update_available(update_tag, sizeof(update_tag));
+    // recent channels, newest first, as the phone's tune keys
+    recent_list_t recent;
+    recent_channels_get(&recent);
+    fprintf(f, ",\"recent\":[");
+    for (int i = 0; i < recent.count; i++) {
+        char label[16];
+        recent_label(&recent.item[i], label, sizeof(label));
+        fprintf(f, "%s{\"l\":", i ? "," : "");
+        json_str(f, label);
+        if (recent.item[i].analog)
+            fprintf(f, ",\"k\":\"analog\",\"v\":\"%d\"}", recent.item[i].ch);
+        else
+            fprintf(f, ",\"k\":\"hdz\",\"v\":\"%d.%d\"}", recent.item[i].band, recent.item[i].ch);
+    }
+    fprintf(f, "]");
     fprintf(f, ",\"update\":");
     json_str(f, update_tag); // "" when up to date or not known
     fprintf(f, ",\"today\":{\"flights\":%d,\"seconds\":%ld,\"longest\":%ld}}\n", today.flights, today.seconds, today.longest);
@@ -465,6 +481,7 @@ static void *web_ctl_thread(void *arg) {
             page_wifi_flying_tick();
             battery_eta_tick();
             gh_update_auto_tick();
+            recent_channels_tick();
         }
         if (g_setting.record.web) {
             handle_requests();
