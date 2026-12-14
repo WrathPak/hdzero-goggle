@@ -3,6 +3,7 @@
 #include <lvgl/lvgl.h>
 
 #include "core/settings.h"
+#include "ui/ui_theme.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -196,26 +197,26 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 #elif defined HDZBOXPRO
 #define DISP_HOR_RES_FHD                  1280
 #define DISP_VER_RES_FHD                  720
-#define UI_MENU_ENTRY_FONT                &lv_font_montserrat_18
-#define UI_MENU_LABEL_FONT                &lv_font_montserrat_14
+#define UI_MENU_ENTRY_FONT                &inter_medium_18
+#define UI_MENU_LABEL_FONT                &inter_regular_15
 #define UI_MENU_SIZE                      lv_disp_get_hor_res(NULL) - 300, lv_disp_get_ver_res(NULL) - 48
 #define UI_MENU_POSITION                  150, 48
 #define UI_MENU_ROOT_SIZE                 240, 672
 #define UI_MENU_PROG_BAR_SIZE             210, 12
 #define UI_PAGE_VIEW_SIZE                 780, 600
 #define UI_PAGE_TEXT_SIZE                 210, 40
-#define UI_PAGE_TEXT_FONT                 &lv_font_montserrat_18
+#define UI_PAGE_TEXT_FONT                 &inter_regular_18
 #define UI_PAGE_TEXT_PAD                  8
-#define UI_PAGE_LABEL_FONT                &lv_font_montserrat_14
+#define UI_PAGE_LABEL_FONT                &inter_regular_15
 #define UI_PAGE_LABEL_SIZE(cols)          210 * cols, 40
 #define UI_PAGE_LABEL_COMPACT_SIZE(cols)  80 * cols
-#define UI_PAGE_INFO_FONT                 &lv_font_montserrat_18
+#define UI_PAGE_INFO_FONT                 &inter_regular_16
 #define UI_PAGE_INFO_SIZE(cols)           210 * cols, 26
 #define UI_PAGE_MSG_BOX_SIZE              400
 #define UI_PAGE_BUTTON_SIZE               100, 40
 #define UI_PAGE_BUTTON_COMPACT_SIZE       80
 #define UI_PAGE_SLIDER_SIZE               210, 40
-#define UI_PAGE_SLIDER_RANGE_SIZE         210, 2
+#define UI_PAGE_SLIDER_RANGE_SIZE         210, 6
 #define UI_PAGE_SLIDER_GROUP_SIZE         106, 40
 #define UI_PAGE_SLIDER_COMPACT_SIZE       130, 26
 #define UI_PAGE_SLIDER_COMPACT_GROUP_SIZE 100, 26
@@ -235,18 +236,18 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 #define UI_MPLAYER_BTN_GAP                4
 #define UI_MPLAYER_SLD_WIDTH              260
 #define UI_MPLAYER_SLD_HEIGHT             2
-#define UI_PLAYER_TEXT_FONT               &lv_font_montserrat_14
-#define UI_AUTOSCAN_COLS                  106, 100, 120, 146, 120, 106, LV_GRID_TEMPLATE_LAST
+#define UI_PLAYER_TEXT_FONT               &inter_regular_15
+#define UI_AUTOSCAN_COLS                  THEME_ROW_PAD_X, 100, 120, 146, 120, 106, LV_GRID_TEMPLATE_LAST
 #define UI_AUTOSCAN_ROWS                  40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_SCANNOW_SCANNER_COLS           320, 12, 420, LV_GRID_TEMPLATE_LAST
 #define UI_SCANNOW_SCANNER_ROWS           40, 40, 50, LV_GRID_TEMPLATE_LAST
 #define UI_SCANNOW_SIGNAL_COLS            80, 52, 52, 120, 60, 52, 52, 120, LV_GRID_TEMPLATE_LAST
 #define UI_SCANNOW_SIGNAL_ROWS            40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_SCANNOW_READY_FONT             &lv_font_montserrat_18
+#define UI_SCANNOW_READY_FONT             &inter_medium_18
 #define UI_SCANNOW_READY_PAD              8
-#define UI_SCANNOW_NOTE_FONT              &lv_font_montserrat_16
+#define UI_SCANNOW_NOTE_FONT              &inter_regular_16
 #define UI_SCANNOW_NOTE_PAD               8
-#define UI_SCANNOW_CHAN_FONT              &lv_font_montserrat_26
+#define UI_SCANNOW_CHAN_FONT              &inter_semibold_26
 #define UI_SCANNOW_CHAN_PAD               8
 #define UI_SCANNOW_PAGE_PAD               40
 #define UI_SCANNOW_MODE_ROW_SIZE          780, 56
@@ -261,32 +262,32 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 #define UI_SCANNOW_SCANNER_SIZE           780, 160
 #define UI_SCANNOW_PROG_BAR_SIZE          320, 32
 #define UI_SCANNOW_FREQ_SIZE              788, 320
-#define UI_CLOCK_COLS                     106, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_CLOCK_COLS                     THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_CLOCK_ROWS                     40, 40, 40, 40, 40, 10, 6, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_CLOCK_DATE_PAD                 6
-#define UI_ELRS_COLS                      106, 140, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_ELRS_COLS                      THEME_ROW_PAD_X, 140, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_ELRS_ROWS                      40, 40, 40, 40, 40, 40, 40, 26, 26, 40, 40, 28, 28, 28, LV_GRID_TEMPLATE_LAST
-#define UI_FANS_COLS                      106, 106, 106, 106, 92, 106, LV_GRID_TEMPLATE_LAST
+#define UI_FANS_COLS                      THEME_ROW_PAD_X, 106, 106, 106, 92, 106, LV_GRID_TEMPLATE_LAST
 #define UI_FANS_ROWS                      40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_HT_COLS                        106, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_HT_COLS                        THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_HT_ROWS                        40, 40, 40, 40, 40, 40, 26, 26, 26, 40, LV_GRID_TEMPLATE_LAST
 #define UI_HT_CALIBRATION_SIZE            320, 16
-#define UI_IMAGESETTING_COLS              106, 106, 106, 106, 92, 146, LV_GRID_TEMPLATE_LAST
+#define UI_IMAGESETTING_COLS              THEME_ROW_PAD_X, 106, 106, 106, 92, 146, LV_GRID_TEMPLATE_LAST
 #define UI_IMAGESETTING_ROWS              40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_INPUT_COLS                     106, 130, 106, 106, 106, 80, LV_GRID_TEMPLATE_LAST
+#define UI_INPUT_COLS                     THEME_ROW_PAD_X, 130, 106, 106, 106, 80, LV_GRID_TEMPLATE_LAST
 #define UI_INPUT_ROWS                     40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_INPUT_OPTION_HEIGHT            200
 #define UI_INPUT_DROPDOWN_WIDTH           210
-#define UI_OSD_COLS                       106, 120, 106, 106, 80, 106, LV_GRID_TEMPLATE_LAST
+#define UI_OSD_COLS                       THEME_ROW_PAD_X, 120, 106, 106, 80, 106, LV_GRID_TEMPLATE_LAST
 #define UI_OSD_ROWS                       40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_OSD_TEXT_FONT                  &lv_font_montserrat_14
 #define UI_PLAYBACK_COLS                  210, 210, 210, LV_GRID_TEMPLATE_LAST
 #define UI_PLAYBACK_ROWS                  100, 20, 100, 20, 100, 20, 20, LV_GRID_TEMPLATE_LAST
-#define UI_POWER_COLS                     106, 132, 106, 106, 80, 170, LV_GRID_TEMPLATE_LAST
+#define UI_POWER_COLS                     THEME_ROW_PAD_X, 132, 106, 106, 80, 170, LV_GRID_TEMPLATE_LAST
 #define UI_POWER_ROWS                     40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_RECORD_COLS                    106, 132, 132, 106, 80, 80, LV_GRID_TEMPLATE_LAST
+#define UI_RECORD_COLS                    THEME_ROW_PAD_X, 132, 132, 106, 80, 80, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_ROWS                    40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_AUDIO_COLS                     106, 132, 132, 106, 80, 80, LV_GRID_TEMPLATE_LAST
+#define UI_AUDIO_COLS                     THEME_ROW_PAD_X, 132, 132, 106, 80, 80, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_ROWS                     36, 36, 36, 36, 36, 36, 36, 36, 36, 36, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_TEST_BUTTON_WIDTH        84
 #define UI_AUDIO_TEST_BUTTON_HEIGHT       28
@@ -294,15 +295,15 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 // Idle test-button grey. BoxPro's row highlight is 0x404040, so the boxes use
 // a lighter grey here to stay visible (read as raised) when Run Test is selected.
 #define UI_AUDIO_TEST_BTN_BG              0x646464
-#define UI_SOURCE_COLS                    106, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_SOURCE_COLS                    THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_SOURCE_ROWS                    40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_STORAGE_COLS                   106, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_STORAGE_COLS                   THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_STORAGE_ROWS                   40, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
 // col 1+ widened so the full version string ("app: ... rx0: .. rx1: .. va: ...",
 // 630px at the normal text font) stays inside the stretched selection bar
-#define UI_VERSION_COLS                   106, 130, 130, 130, 130, 130, LV_GRID_TEMPLATE_LAST
+#define UI_VERSION_COLS                   THEME_ROW_PAD_X, 130, 130, 130, 130, 130, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_ROWS                   40, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
-#define UI_ANALOG_RSSI_COLS               106, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_ANALOG_RSSI_COLS               THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_ANALOG_RSSI_ROWS               40, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_FIRMWARE_MIN_SIZE      600
 #define UI_VERSION_FIRMWARE_MAX_SIZE      550
@@ -312,15 +313,15 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 #define UI_VERSION_FIRMWARE_MSGBOX_ROWS   40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_FIRMWARE_MSGBOX_SIZE   400, 26
 #define UI_VERSION_PROGRESS_BAR_SIZE      210, 12
-#define UI_WIFI_COLS                      106, 106, 106, 120, 106, 106, LV_GRID_TEMPLATE_LAST
+#define UI_WIFI_COLS                      THEME_ROW_PAD_X, 106, 106, 120, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_WIFI_ROWS                      40, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
-#define UI_STYLE_SUBMENU_PAD_TOP          110
+#define UI_STYLE_SUBMENU_PAD_TOP          16
 #define UI_STYLE_SUBMENU_PAD_LEFT         32
 
 #define UI_KEYBOARD_TEXT_ALIGN                 0, -250
 #define UI_KEYBOARD_INPUT_SIZE                 980, 250
 #define UI_KEYBOARD_TEXT_SIZE                  980, 40
-#define UI_KEYBOARD_INPUT_BG_COLOR             0x404040
+#define UI_KEYBOARD_INPUT_BG_COLOR             0x2C2C30
 #define UI_KEYBOARD_DIAL_SCROLL_IMG_POS        346, 64
 #define UI_KEYBOARD_DIAL_SCOLLER_TEXT_POS      450, 96
 #define UI_KEYBOARD_DIAL_CLICK_IMG_POS         612, 64
@@ -328,15 +329,15 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 #define UI_KEYBOARD_DIAL_RIGHT_BUTTON_IMG_POS  822, 64
 #define UI_KEYBOARD_DIAL_RIGHT_BUTTON_IMG_TEXT 905, 85
 
-#define UI_STYLE_SELECT_BG_COLOR     0x404040
-#define UI_STYLE_DROPDOWN_BG_COLOR   0x606060
-#define UI_STYLE_DROPDOWN_TEXT_COLOR 0x202020
-#define UI_STYLE_KEYBOARD_BG_COLOR   0x606060
-#define UI_STYLE_KEYBOARD_TEXT_COLOR 0x202020
+#define UI_STYLE_SELECT_BG_COLOR     0xFFFFFF
+#define UI_STYLE_DROPDOWN_BG_COLOR   0x2C2C30
+#define UI_STYLE_DROPDOWN_TEXT_COLOR 0xFFFFFF
+#define UI_STYLE_KEYBOARD_BG_COLOR   0x2C2C30
+#define UI_STYLE_KEYBOARD_TEXT_COLOR 0xFFFFFF
 
 // text color
-#define TEXT_COLOR_DEFAULT           0x808080
-#define TEXT_COLOR_DISABLE           0x303030
+#define TEXT_COLOR_DEFAULT           0xF5F5F7
+#define TEXT_COLOR_DISABLE           0x5C5C61
 
 static inline lv_coord_t *UI_STATUS_BAR_COLS() {
     static lv_coord_t pro[] = {176, 42, 178, 42, 178, 42, 178, 42, 178, 42, 178, LV_GRID_TEMPLATE_LAST};
