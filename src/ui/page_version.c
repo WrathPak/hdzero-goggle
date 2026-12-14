@@ -17,6 +17,7 @@
 #include "core/app_state.h"
 #include "core/elrs.h"
 #include "core/esp32_flash.h"
+#include "core/gh_update.h"
 #include "core/osd.h"
 #include "driver/beep.h"
 #include "driver/dm5680.h"
@@ -38,6 +39,7 @@ enum {
     ROW_GOGGLE_RESET_ALL_SETTINGS,
     ROW_GOGGLE_UPDATE_VTX,
     ROW_GOGGLE_UPDATE_GOGGLE,
+    ROW_GOGGLE_GITHUB,
     ROW_GOGGLE_UPDATE_ESP32,
     ROW_GOGGLE_BACK,
     ROW_GOGGLE_COUNT
@@ -53,6 +55,7 @@ enum {
     ROW_BOXPRO_CUR_VERSION = 0,
     ROW_BOXPRO_RESET_ALL_SETTINGS,
     ROW_BOXPRO_UPDATE_GOGGLE,
+    ROW_BOXPRO_GITHUB,
     ROW_BOXPRO_UPDATE_ESP32,
     ROW_BOXPRO_BACK,
     ROW_BOXPRO_COUNT
@@ -64,6 +67,7 @@ enum {
     ROW_BOXLITE_CUR_VERSION = 0,
     ROW_BOXLITE_RESET_ALL_SETTINGS,
     ROW_BOXLITE_UPDATE_GOGGLE,
+    ROW_BOXLITE_GITHUB,
     ROW_BOXLITE_BACK,
     ROW_BOXLITE_COUNT
 };
@@ -73,6 +77,7 @@ enum {
 #define ROW_RESET_ALL_SETTINGS ROW_GOGGLE_RESET_ALL_SETTINGS
 #define ROW_UPDATE_VTX         ROW_GOGGLE_UPDATE_VTX
 #define ROW_UPDATE_GOGGLE      ROW_GOGGLE_UPDATE_GOGGLE
+#define ROW_GITHUB             ROW_GOGGLE_GITHUB
 #define ROW_UPDATE_ESP32       ROW_GOGGLE_UPDATE_ESP32
 #define ROW_BACK               ROW_GOGGLE_BACK
 #define ROW_COUNT              ROW_GOGGLE_COUNT
@@ -81,6 +86,7 @@ enum {
 #define ROW_RESET_ALL_SETTINGS (g_setting.has_all_features ? ROW_BOXPRO_RESET_ALL_SETTINGS : ROW_BOXLITE_RESET_ALL_SETTINGS)
 #define ROW_UPDATE_VTX         (g_setting.has_all_features ? ROW_BOXPRO_UPDATE_VTX : ROW_BOXLITE_UPDATE_VTX)
 #define ROW_UPDATE_GOGGLE      (g_setting.has_all_features ? ROW_BOXPRO_UPDATE_GOGGLE : ROW_BOXLITE_UPDATE_GOGGLE)
+#define ROW_GITHUB             (g_setting.has_all_features ? ROW_BOXPRO_GITHUB : ROW_BOXLITE_GITHUB)
 #define ROW_UPDATE_ESP32       (g_setting.has_all_features ? ROW_BOXPRO_UPDATE_ESP32 : ROW_BOXLITE_UPDATE_ESP32)
 #define ROW_BACK               (g_setting.has_all_features ? ROW_BOXPRO_BACK : ROW_BOXLITE_BACK)
 #define ROW_COUNT              (g_setting.has_all_features ? ROW_BOXPRO_COUNT : ROW_BOXLITE_COUNT)
@@ -123,6 +129,8 @@ static lv_obj_t *btn_goggle = NULL;
 static lv_obj_t *bar_esp = NULL;
 static lv_obj_t *btn_esp = NULL;
 static lv_obj_t *label_esp = NULL;
+static lv_obj_t *btn_github = NULL;
+static lv_timer_t *github_timer = NULL;
 static lv_obj_t *msgbox_update_complete = NULL;
 static lv_obj_t *msgbox_settings_reset = NULL;
 static fw_select_t fw_select_goggle;
@@ -797,6 +805,11 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_set_grid_cell(bar_goggle, LV_GRID_ALIGN_CENTER, 3, 3, LV_GRID_ALIGN_CENTER, ROW_UPDATE_GOGGLE, 1);
     lv_obj_add_flag(bar_goggle, LV_OBJ_FLAG_HIDDEN);
 
+    btn_github = create_label_item(cont, "", 1, ROW_GITHUB, 5);
+    lv_label_set_recolor(btn_github, true);
+    gh_update_label(buf, sizeof(buf));
+    lv_label_set_text(btn_github, buf);
+
     if (ROW_UPDATE_ESP32 > 0) {
         snprintf(buf, sizeof(buf), "%s ESP32", _lang("Update"));
         btn_esp = create_label_item(cont, buf, 1, ROW_UPDATE_ESP32, 2);
@@ -813,7 +826,7 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     // How to install an update, under the rows.
     {
         lv_obj_t *note = lv_label_create(cont);
-        lv_label_set_text(note, _lang("To update, copy a firmware .bin file to the SD card, then choose Update Goggle."));
+        lv_label_set_text(note, _lang("To update, copy a firmware .bin file to the SD card, or use Get from GitHub (Wi-Fi with internet, such as a phone hotspot), then choose Update Goggle."));
         lv_obj_set_style_text_font(note, THEME_FONT_CAPTION, 0);
         lv_obj_set_style_text_color(note, THEME_WHITE, 0);
         lv_obj_set_style_text_opa(note, THEME_TEXT_TERTIARY, 0);
@@ -909,9 +922,20 @@ static void reset_all_settings_reset_label_text() {
     lv_label_set_text(btn_reset_all_settings, _lang("Reset all settings"));
 }
 
+// Keeps the Get from GitHub row current while the page is open.
+static void github_timer_cb(lv_timer_t *t) {
+    (void)t;
+    char buf[160];
+    if (gh_update_label(buf, sizeof(buf)))
+        page_version_fw_scan_for_updates(); // the new file shows up under Update Goggle
+    lv_label_set_text(btn_github, buf);
+}
+
 static void page_version_enter() {
     autoscan_filesystem = false;
     version_update_title();
+    if (github_timer == NULL)
+        github_timer = lv_timer_create(github_timer_cb, 500, NULL);
 
     if (ROW_UPDATE_ESP32 > 0) {
         lv_label_set_text(label_esp, "");
@@ -923,6 +947,10 @@ static void page_version_enter() {
 }
 
 static void page_version_exit() {
+    if (github_timer) {
+        lv_timer_del(github_timer);
+        github_timer = NULL;
+    }
     page_version_fw_select_hide(&fw_select_vtx);
     page_version_fw_select_hide(&fw_select_goggle);
     autoscan_filesystem = true;
@@ -979,6 +1007,9 @@ static void page_version_on_click(uint8_t key, int sel) {
             lv_label_set_text(btn_reset_all_settings, buf);
             reset_all_settings_confirm = CONFIRMATION_CONFIRMED;
         }
+    } else if (sel == ROW_GITHUB) {
+        gh_update_press();
+        github_timer_cb(NULL);
     } else if (sel == ROW_UPDATE_VTX) {
         page_version_fw_scan_for_updates();
         snprintf(buf, sizeof(buf), "VTX %s", _lang("Firmware"));
