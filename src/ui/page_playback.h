@@ -4,6 +4,8 @@
 extern "C" {
 #endif
 
+#include <time.h>
+
 #include <lvgl/lvgl.h>
 
 #include "ui/ui_main_menu.h"
@@ -29,6 +31,7 @@ typedef struct {
     char ext[16];
     int size;
     bool star;
+    time_t mtime;
 } media_file_node_t;
 
 typedef struct {

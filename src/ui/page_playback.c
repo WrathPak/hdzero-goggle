@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -152,6 +153,39 @@ static lv_obj_t *page_playback_create(lv_obj_t *parent, panel_arr_t *arr) {
     return page;
 }
 
+// Copies one clip's thumbnail to /tmp for the image decoder, unless a copy
+// of the same size is already there. Only the nine tiles on screen are
+// copied, instead of every thumbnail on the card each time the list changes.
+static bool copy_thumb(const char *label, const char *dst) {
+    char src[256];
+    struct stat ss, ds;
+    snprintf(src, sizeof(src), "%s%s." REC_packJPG, MEDIA_FILES_DIR, label);
+    if (stat(src, &ss) != 0 || ss.st_size <= 0)
+        return false;
+    if (stat(dst, &ds) == 0 && ds.st_size == ss.st_size)
+        return true;
+
+    FILE *in = fopen(src, "rb");
+    if (!in)
+        return false;
+    char tmp[256];
+    snprintf(tmp, sizeof(tmp), "%s.part", dst);
+    FILE *out = fopen(tmp, "wb");
+    bool ok = out != NULL;
+    char buf[8192];
+    size_t n;
+    while (ok && (n = fread(buf, 1, sizeof(buf), in)) > 0)
+        ok = fwrite(buf, 1, n, out) == n;
+    fclose(in);
+    if (out && fclose(out) != 0)
+        ok = false;
+    if (ok)
+        ok = rename(tmp, dst) == 0;
+    if (!ok)
+        unlink(tmp);
+    return ok;
+}
+
 static void show_pb_item(uint8_t pos, char *label, bool star) {
     char fname[256];
     if (pb_ui[pos].state == ITEM_STATE_INVISIBLE) {
@@ -176,7 +210,7 @@ static void show_pb_item(uint8_t pos, char *label, bool star) {
     lv_obj_set_pos(pb_ui[pos]._arrow, labelPosX - lv_obj_get_width(pb_ui[pos]._arrow) - 5, labelPosY);
 
     snprintf(fname, sizeof(fname), "%s/%s." REC_packJPG, TMP_DIR, label);
-    if (fs_file_exists(fname))
+    if (copy_thumb(label, fname))
         snprintf(fname, sizeof(fname), "A:%s/%s." REC_packJPG, TMP_DIR, label);
     else
         osd_resource_path(fname, "%s", OSD_RESOURCE_720, DEF_VIDEOICON);
@@ -223,57 +257,83 @@ static bool get_seleteced(int seq, char *fname) {
     return true;
 }
 
-int hot_alphasort(const struct dirent **a, const struct dirent **b) {
-    const bool a_hot = strncmp((*a)->d_name, REC_hotPREFIX, 4) == 0;
-    const bool b_hot = strncmp((*b)->d_name, REC_hotPREFIX, 4) == 0;
-    if (a_hot && !b_hot) {
-        return -1;
-    }
-    if (!a_hot && b_hot) {
-        return 1;
-    }
-    return strcoll((*a)->d_name, (*b)->d_name);
+// Favourites (hot_) first, then oldest to newest; the page shows the list
+// back to front, so the newest clip comes first. Sorting by time rather than
+// name keeps numbered and date-named clips in recording order.
+static int clip_order(const void *pa, const void *pb) {
+    const media_file_node_t *a = pa, *b = pb;
+    const bool a_hot = strncmp(a->filename, REC_hotPREFIX, 4) == 0;
+    const bool b_hot = strncmp(b->filename, REC_hotPREFIX, 4) == 0;
+    if (a_hot != b_hot)
+        return a_hot ? -1 : 1;
+    if (a->mtime != b->mtime)
+        return a->mtime < b->mtime ? -1 : 1;
+    return strcmp(a->filename, b->filename);
 }
 
-static bool dvr_has_stars(const char *filename) {
-    char star_file[256] = "";
-    int count = snprintf(star_file, sizeof(star_file), "%s" REC_starSUFFIX, filename);
-
-    return fs_file_exists(star_file);
+static int star_cmp(const void *a, const void *b) {
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 
+// One pass over the folder with one stat per clip: no scandir name sort, no
+// extra stat for each star file and no copying of thumbnails.
 static int walk_sdcard() {
     char fname[512];
 
     media_db.count = 0;
     media_db.cur_sel = 0;
 
-    struct dirent **namelist;
-    int count = scandir(MEDIA_FILES_DIR, &namelist, NULL, hot_alphasort);
-    if (count == -1) {
+    DIR *dir = opendir(MEDIA_FILES_DIR);
+    if (!dir) {
         return 0;
     }
 
-    for (size_t i = 0; i < count; i++) {
-        struct dirent *in_file = namelist[i];
-        if (in_file->d_name[0] == '.') {
+    // names of "<clip>.star.txt" files, collected as we go
+    char **stars = NULL;
+    size_t nstars = 0, capstars = 0;
+    size_t const slen = strlen(REC_starSUFFIX);
+
+    struct dirent *in_file;
+    while ((in_file = readdir(dir))) {
+        const char *name = in_file->d_name;
+        if (name[0] == '.') {
             continue;
         }
 
-        const char *dot = strrchr(in_file->d_name, '.');
+        size_t const len = strlen(name);
+        if (len > slen && strcmp(name + len - slen, REC_starSUFFIX) == 0) {
+            if (nstars == capstars) {
+                size_t const ncap = capstars ? capstars * 2 : 64;
+                char **grown = realloc(stars, ncap * sizeof(*stars));
+                if (!grown)
+                    continue;
+                stars = grown;
+                capstars = ncap;
+            }
+            stars[nstars] = strndup(name, len - slen);
+            if (stars[nstars])
+                nstars++;
+            continue;
+        }
+
+        const char *dot = strrchr(name, '.');
         if (dot == NULL) {
-            // '.' not found
             continue;
         }
-
         if (strcasecmp(dot, "." REC_packTS) != 0 && strcasecmp(dot, "." REC_packMP4) != 0) {
             continue;
         }
+        if (len >= sizeof(media_db.list[0].filename) || (size_t)(dot - name) >= sizeof(media_db.list[0].label) ||
+            strlen(dot + 1) >= sizeof(media_db.list[0].ext)) {
+            continue;
+        }
 
-        snprintf(fname, sizeof(fname), "%s%s", MEDIA_FILES_DIR, in_file->d_name);
-
-        long size = fs_filesize(fname);
-        size >>= 20; // in MB
+        snprintf(fname, sizeof(fname), "%s%s", MEDIA_FILES_DIR, name);
+        struct stat st;
+        if (stat(fname, &st) != 0) {
+            continue;
+        }
+        long const size = (long)(st.st_size >> 20); // in MB
         if (size < 5) {
             // skip small files
             continue;
@@ -285,30 +345,30 @@ static int walk_sdcard() {
         }
 
         media_file_node_t *pnode = &media_db.list[media_db.count];
-        ZeroMemory(pnode->filename, sizeof(pnode->filename));
-        ZeroMemory(pnode->label, sizeof(pnode->label));
-        ZeroMemory(pnode->ext, sizeof(pnode->ext));
-        strcpy(pnode->filename, in_file->d_name);
-        strncpy(pnode->label, in_file->d_name, dot - in_file->d_name);
+        ZeroMemory(pnode, sizeof(*pnode));
+        strcpy(pnode->filename, name);
+        strncpy(pnode->label, name, dot - name);
         strcpy(pnode->ext, dot + 1);
-        pnode->star = dvr_has_stars(fname);
-
-        pnode->size = size;
-
-        LOGI("%d: %s-%dMB", media_db.count, pnode->filename, size);
-
+        pnode->size = (int)size;
+        pnode->mtime = st.st_mtime;
         media_db.count++;
     }
+    closedir(dir);
 
-    for (size_t i = 0; i < count; i++) {
-        free(namelist[i]);
+    if (nstars) {
+        qsort(stars, nstars, sizeof(*stars), star_cmp);
+        for (int i = 0; i < media_db.count; i++) {
+            const char *key = media_db.list[i].filename;
+            media_db.list[i].star = bsearch(&key, stars, nstars, sizeof(*stars), star_cmp) != NULL;
+        }
     }
-    free(namelist);
+    for (size_t i = 0; i < nstars; i++) {
+        free(stars[i]);
+    }
+    free(stars);
 
-    // copy all thumbnail files to /tmp
-    snprintf(fname, sizeof(fname), "cp %s*." REC_packJPG " %s", MEDIA_FILES_DIR, TMP_DIR);
-    system_exec(fname);
-
+    qsort(media_db.list, media_db.count, sizeof(media_db.list[0]), clip_order);
+    LOGI("playback: %d clips", media_db.count);
     return media_db.count;
 }
 
