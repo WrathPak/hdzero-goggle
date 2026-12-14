@@ -1,6 +1,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "core/osd.h"
+#include "platform/paths.h"
 #include "ui/ui_main_menu.h"
 
 #include <stdio.h>
@@ -281,31 +282,25 @@ static void menu_reinit(void) {
 static lv_obj_t *wallpaper;
 static lv_obj_t *glass;
 
-static void wallpaper_path(char *buf, const char *name) {
-#if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
-    osd_resource_path(buf, "%s", OSD_RESOURCE_1080, name);
-#else
-    osd_resource_path(buf, "%s", OSD_RESOURCE_720, name);
-#endif
+// Builds "A:<sd card>/lumen/<name>" for LVGL and returns true when the file
+// exists. Extras are optional and live only on the SD card.
+static bool sd_extra_path(char *lv_path, size_t size, const char *name) {
+    char fs_path[128];
+    snprintf(fs_path, sizeof(fs_path), "%s/%s/%s", path_extsd(), SD_EXTRAS_DIR, name);
+    if (access(fs_path, F_OK) != 0)
+        return false;
+    snprintf(lv_path, size, "A:%s", fs_path);
+    return true;
 }
 
 // A full-screen picture behind the panel, and a rounded "glass" layer the
 // size of the panel showing the pre-blurred copy. Real blur is too costly on
 // the goggles, so the frosted look is baked into the second picture.
 static void wallpaper_create(void) {
-    char sharp[128] = "", blur[128] = "";
-    wallpaper_path(sharp, WALLPAPER_IMG);
-    wallpaper_path(blur, WALLPAPER_BLUR_IMG);
-    // Resource paths come back as LVGL file names ("A:/..."); the file system
-    // itself wants them without the drive letter.
-    const char *sharp_fs = strncmp(sharp, "A:", 2) == 0 ? sharp + 2 : sharp;
-    const char *blur_fs = strncmp(blur, "A:", 2) == 0 ? blur + 2 : blur;
-    if (access(sharp_fs, F_OK) != 0 || access(blur_fs, F_OK) != 0)
+    static char sharp_src[140], blur_src[140];
+    if (!sd_extra_path(sharp_src, sizeof(sharp_src), WALLPAPER_IMG) ||
+        !sd_extra_path(blur_src, sizeof(blur_src), WALLPAPER_BLUR_IMG))
         return;
-
-    static char sharp_src[132], blur_src[132];
-    snprintf(sharp_src, sizeof(sharp_src), "A:%s", sharp_fs);
-    snprintf(blur_src, sizeof(blur_src), "A:%s", blur_fs);
 
     wallpaper = lv_img_create(lv_scr_act());
     lv_img_set_src(wallpaper, sharp_src);
@@ -338,6 +333,44 @@ static void wallpaper_show(bool show) {
         lv_obj_add_flag(wallpaper, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(glass, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+static void startup_logo_delete(lv_anim_t *a) {
+    lv_obj_del((lv_obj_t *)a->var);
+}
+
+static void startup_logo_set_opa(void *obj, int32_t v) {
+    lv_obj_set_style_opa((lv_obj_t *)obj, v, 0);
+}
+
+// A full-screen logo over everything while the goggles start, read from the
+// SD card. It holds, then fades out and deletes itself. No file, no logo.
+void main_menu_startup_logo(void) {
+    static char src[140];
+    if (!sd_extra_path(src, sizeof(src), STARTUP_IMG))
+        return;
+
+    lv_obj_t *cover = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(cover);
+    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(cover, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(cover, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(cover, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *logo = lv_img_create(cover);
+    lv_img_set_src(logo, src);
+    lv_obj_center(logo);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, cover);
+    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+    lv_anim_set_exec_cb(&a, startup_logo_set_opa);
+    lv_anim_set_delay(&a, THEME_STARTUP_HOLD_MS);
+    lv_anim_set_time(&a, THEME_STARTUP_FADE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
+    lv_anim_set_ready_cb(&a, startup_logo_delete);
+    lv_anim_start(&a);
 }
 
 bool main_menu_is_shown(void) {

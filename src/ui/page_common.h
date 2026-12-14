@@ -72,8 +72,12 @@ extern "C" {
 #define LLOCK_bmp        "llock.bmp"
 #define DEF_VIDEOICON    "videoicon.jpg"
 #define FOCUS_CHART_IMG  "focus_chart.png"
-#define WALLPAPER_IMG    "wallpaper.jpg"      // menu background; an SD card copy wins
+// Optional pictures, read only from the SD card (SD_EXTRAS_DIR). None ship in
+// the app; without them the menu has a solid panel and there is no startup logo.
+#define SD_EXTRAS_DIR      "lumen"
+#define WALLPAPER_IMG      "wallpaper.jpg"      // menu background
 #define WALLPAPER_BLUR_IMG "wallpaper_blur.jpg" // the same picture, pre-blurred, seen through the panel
+#define STARTUP_IMG        "startup.jpg"        // full-screen logo shown while the goggles start
 #define DIAL_CLICK_IMG   "dial_click.png"
 #define DIAL_SCROLL_IMG  "dial_scroll.png"
 #define RIGHT_BUTTON_IMG "right_button.png"

@@ -290,6 +290,7 @@ int main(int argc, char *argv[]) {
     lvgl_init();
     main_menu_init();
     statusbar_init();
+    main_menu_startup_logo();
     lv_timer_handler();
 
     // 5. Prepare Display

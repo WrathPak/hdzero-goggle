@@ -52,6 +52,10 @@ LV_FONT_DECLARE(inter_semibold_36);
 // Wallpaper glass: how strongly the panel tints the blurred picture behind it.
 #define THEME_GLASS_TINT_OPA 160
 
+// Startup logo: how long it stays, and its fade out.
+#define THEME_STARTUP_HOLD_MS 2500
+#define THEME_STARTUP_FADE_MS 400
+
 // Motion. Kept short: the dial steps quickly and the goggle CPU is modest.
 #define THEME_MOTION_FAST    120 // ms, highlights moving between rows
 #define THEME_MOTION_PAGE    160 // ms, a page fading in
