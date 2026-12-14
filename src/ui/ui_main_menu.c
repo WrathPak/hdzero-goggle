@@ -37,6 +37,7 @@
 #include "ui/page_source.h"
 #include "ui/page_storage.h"
 #include "ui/page_dvr_tools.h"
+#include "ui/page_spectrum.h"
 #include "ui/page_version.h"
 #include "ui/page_wifi.h"
 #include "ui/ui_image_setting.h"
@@ -586,6 +587,7 @@ void main_menu_init(void) {
     main_menu_add_page(&pp_autoscan, GROUP_VIDEO, LV_SYMBOL_NEXT);
 #if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
     main_menu_add_page(&pp_analog_rssi, GROUP_VIDEO, LV_SYMBOL_BARS);
+    main_menu_add_page(&pp_spectrum, GROUP_VIDEO, LV_SYMBOL_BARS);
 #endif
     main_menu_add_page(&pp_imagesettings, GROUP_DISPLAY, LV_SYMBOL_TINT);
     main_menu_add_page(&pp_osd, GROUP_DISPLAY, LV_SYMBOL_EYE_OPEN);

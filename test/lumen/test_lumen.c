@@ -8,6 +8,7 @@
 #include "record/logo_file.h"
 #include "core/wifi_extra.h"
 #include "core/mdns.h"
+#include "ui/spectrum_calc.h"
 
 #include <arpa/inet.h>
 
@@ -182,7 +183,44 @@ static void test_mdns(void) {
     CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
 }
 
+static void test_spectrum(void) {
+    // The driver's channel table (A, B, E, F, R, L) and those channels' frequencies.
+    static const uint32_t tab[48] = {
+        0x2a05, 0x299b, 0x2991, 0x2987, 0x291d, 0x2913, 0x2909, 0x289f,
+        0x2903, 0x290c, 0x2916, 0x291f, 0x2989, 0x2992, 0x299c, 0x2a05,
+        0x2895, 0x288b, 0x2881, 0x2817, 0x2a0f, 0x2a19, 0x2a83, 0x2a8d,
+        0x2906, 0x2910, 0x291a, 0x2984, 0x298e, 0x2998, 0x2a02, 0x2a0c,
+        0x281d, 0x2890, 0x2902, 0x2915, 0x2987, 0x299a, 0x2a0c, 0x2a1f,
+        0x2609, 0x261c, 0x268e, 0x2701, 0x2713, 0x2786, 0x2798, 0x280b,
+    };
+    static const uint16_t mhz[48] = {
+        5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725,
+        5733, 5752, 5771, 5790, 5809, 5828, 5847, 5866,
+        5705, 5685, 5665, 5645, 5885, 5905, 5925, 5945,
+        5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880,
+        5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917,
+        5361, 5399, 5435, 5473, 5509, 5547, 5583, 5621, // the driver tunes HDZero Low, not analog L
+    };
+    for (int i = 0; i < 48; i++) {
+        // B8 (5866) is programmed as A1 (5865) in the table: 1 MHz apart, the
+        // synthesizer's 2 MHz step. Allow that one step.
+        uint32_t const r = spectrum_rtc6715_reg(mhz[i]);
+        CHECK(r == tab[i] || (mhz[i] == 5866 && r == spectrum_rtc6715_reg(5865)));
+    }
+    CHECK(SPECTRUM_POINTS == 66);
+    CHECK(spectrum_point_mhz(0) == 5300 && spectrum_point_mhz(SPECTRUM_POINTS - 1) == 5950);
+    CHECK(spectrum_strength(300, 500, 1500) == 0);
+    CHECK(spectrum_strength(1000, 500, 1500) == 50);
+    CHECK(spectrum_strength(2000, 500, 1500) == 100);
+    CHECK(spectrum_strength(1850, 0, 0) == 50); // no calibration: 1600-2100 mV
+    uint8_t lv[SPECTRUM_POINTS] = {0};
+    lv[(5660 - 5300) / 10] = 80;              // a transmitter near R1 (5658)
+    CHECK(spectrum_channel_level(lv, 5658, 15) == 80);
+    CHECK(spectrum_channel_level(lv, 5695, 15) == 0); // R2 is clear
+}
+
 int main(void) {
+    test_spectrum();
     test_mdns();
     test_fit();
     test_scale();

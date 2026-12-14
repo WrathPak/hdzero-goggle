@@ -16,6 +16,7 @@
 #include "../core/settings.h"
 #include "app_state.h"
 #include "ui/page_common.h"
+#include "ui/spectrum_calc.h"
 
 #if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
 
@@ -93,6 +94,11 @@ static void rtc6715_set_ch(int ch) {
     LOGI("Set_RTC6715: %d", (uint16_t)ch);
 }
 
+void rtc6715_set_freq(int mhz) {
+    MM_Write(0x00, 0x08);
+    MM_Write(0x01, spectrum_rtc6715_reg((uint16_t)mhz));
+}
+
 int rtc6715_get_rssi() {
     static int rssi_adc = 0;
     int value = gpdac0_get();
@@ -105,6 +111,8 @@ int rtc6715_get_rssi() {
     return rssi_adc;
 }
 #else
+void rtc6715_set_freq(int mhz) {
+}
 static void rtc6715_init(bool power_on, bool audio_on) {
 }
 static void rtc6715_set_ch(int ch) {

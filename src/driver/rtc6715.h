@@ -16,6 +16,10 @@ extern void *thread_rtc6715_rssi(void *ptr);
 // Returns GPADC voltage in mV, or the last valid reading if GPADC returns -1.
 int rtc6715_get_rssi(void);
 
+// Tunes the receiver to any frequency in MHz (the Spectrum page sweeps with
+// it); set_ch only covers the 48 standard channels.
+void rtc6715_set_freq(int mhz);
+
 extern rtc6715_t rtc6715;
 #ifdef __cplusplus
 }
