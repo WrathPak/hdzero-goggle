@@ -136,12 +136,19 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .icon.del{color:var(--red)}
 .icon:disabled{opacity:.3}
 .empty{text-align:center;color:var(--dim);padding:48px 20px}
+.empty-row{color:var(--dim);font-size:14px}
 
 /* stats */
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .tile{background:var(--panel);border:1px solid var(--hair);border-radius:var(--r);padding:16px 12px}
 .tile b{display:block;font-size:26px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .tile span{font-size:12px;color:var(--dim)}
+#range{margin:0 0 14px}
+.flight{cursor:pointer}
+.sigchart{padding:6px 14px 14px;border-bottom:1px solid var(--hair)}
+.sigchart svg{width:100%;height:110px;display:block}
+.sigchart p{margin:6px 0 0;font-size:13px;color:var(--dim)}
+.sigchart .drop{color:var(--red)}
 .flight{display:flex;align-items:center;gap:12px}
 .flight .when{flex:1}
 .flight .ch{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--control)}
@@ -210,11 +217,14 @@ body.away section{opacity:.35;pointer-events:none}
 
   <!-- Stats -->
   <section id="v-stats" hidden>
-    <h1>Today</h1>
+    <h1>Stats</h1>
+    <div class="seg" id="range"><button data-r="1" class="on">Today</button><button data-r="7">7 days</button><button data-r="0">All time</button></div>
     <div class="tiles"><div class="tile"><b id="st-n">–</b><span>flights</span></div><div class="tile"><b id="st-t">–</b><span>in the air</span></div><div class="tile"><b id="st-l">–</b><span>longest</span></div></div>
-    <h2>Recent flights</h2>
+    <h2>By quad</h2>
+    <div class="list" id="byquad"></div>
+    <h2>Flights</h2>
     <div class="list" id="flights"></div>
-    <p class="hint">Each recording of 5 seconds or more counts as a flight.</p>
+    <p class="hint">Each recording of 5 seconds or more counts as a flight. Quads are told apart by profile, or by channel before profiles. Tap a flight for its signal.</p>
   </section>
 
   <!-- Settings -->
@@ -439,16 +449,52 @@ async function remove(c){
 document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('on',x==b));filter=b.dataset.f;renderClips()});
 
 /* ---------------- stats */
-async function loadStats(){
-  try{
-    const s=await (await fetch('cgi-bin/goggle',{cache:'no-store'})).json();conn(true);
-    if(s.today){$('st-n').textContent=s.today.flights;$('st-t').textContent=dur(s.today.seconds);$('st-l').textContent=dur(s.today.longest)}
-    const j=await (await fetch('cgi-bin/goggle?flights',{cache:'no-store'})).json(),t=$('flights');t.replaceChildren();
-    if(!j.flights.length){t.append(el('div','item',''));t.firstChild.append(el('span','val','No flights logged yet.'))}
-    for(const f of j.flights){const r=el('div','item flight'),d=new Date(f.start.replace(' ','T'));
-      r.append(el('span','when',isNaN(d)?f.start:d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})),el('span','ch',f.ch),el('span','dur',dur(f.s)));t.append(r)}
-  }catch(e){conn(false)}
+// lumen/flights.csv: "YYYY-MM-DD HH:MM:SS,seconds,channel,clip[,quad]"
+let flightLog=[],range=1,openFlight='';
+function parseFlights(t){return t.split('\n').map(l=>l.split(',')).filter(f=>f.length>=4&&/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(f[0])&&/^\d+$/.test(f[1]))
+  .map(f=>({start:f[0],d:new Date(f[0].replace(' ','T')),s:+f[1],ch:f[2],clip:f[3],quad:f[4]||f[2]||'?'})).reverse()}
+function inRange(f){if(!range)return true;const from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-(range-1));return f.d>=from}
+function renderStats(){
+  const fl=flightLog.filter(inRange),tot=fl.reduce((a,f)=>a+f.s,0),lon=fl.reduce((a,f)=>Math.max(a,f.s),0);
+  $('st-n').textContent=fl.length;$('st-t').textContent=dur(tot);$('st-l').textContent=dur(lon);
+  const q={};for(const f of fl){(q[f.quad]=q[f.quad]||{n:0,s:0});q[f.quad].n++;q[f.quad].s+=f.s}
+  const bq=$('byquad');bq.replaceChildren();
+  const keys=Object.keys(q).sort((a,b)=>q[b].s-q[a].s);
+  if(!keys.length)bq.append(el('div','item empty-row','No flights in this range.'));
+  for(const k of keys){const r=el('div','item');r.append(el('label','',k),el('span','val',q[k].n+' flight'+(q[k].n==1?'':'s')+' · '+dur(q[k].s)));bq.append(r)}
+  const t=$('flights');t.replaceChildren();
+  if(!fl.length)t.append(el('div','item empty-row','No flights logged yet.'));
+  for(const f of fl.slice(0,50)){const r=el('div','item flight');
+    r.append(el('span','when',isNaN(f.d)?f.start:f.d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+f.d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})),el('span','ch',f.quad),el('span','dur',dur(f.s)));
+    r.onclick=()=>{openFlight=openFlight==f.clip?'':f.clip;renderStats()};t.append(r);
+    if(f.clip&&openFlight==f.clip){const box=el('div','sigchart');box.append(el('p','','Loading signal…'));t.append(box);drawSignal(f,box)}}
 }
+// Signal report: lumen/signal/<clip>.csv, "second,lq 0-8,signal 0-100,video 0/1"
+async function drawSignal(f,box){
+  let rows=[];
+  try{rows=(await (await fetch('cgi-bin/flights?signal='+encodeURIComponent(f.clip),{cache:'no-store'})).text()).trim().split('\n').map(l=>l.split(',')).filter(r=>r.length==4&&r[0]!=='')}catch(e){}
+  box.replaceChildren();
+  if(!rows.length){box.append(el('p','','No signal log for this flight (flown before this firmware, or analog without a module).'));return}
+  const T=Math.max(1,+rows[rows.length-1][0]),W=300,Hh=100,x=s=>(s/T*W).toFixed(1);
+  const sig=rows.filter(r=>r[2]!=='').map(r=>x(+r[0])+','+(Hh-+r[2]).toFixed(1)).join(' ');
+  const lq=rows.filter(r=>r[1]!=='').map(r=>x(+r[0])+','+(Hh-r[1]*12.5).toFixed(1)).join(' ');
+  // where it first went bad: video gone, or link quality 3 or less
+  const bad=rows.find(r=>r[3]==='0'||(r[1]!==''&&+r[1]<=3));
+  let svg='<svg viewBox="0 0 '+W+' '+Hh+'" preserveAspectRatio="none">'+
+    '<line x1="0" y1="50" x2="'+W+'" y2="50" stroke="rgba(255,255,255,.08)"/>';
+  if(lq)svg+='<polyline points="'+lq+'" fill="none" stroke="#6aa8ff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
+  if(sig)svg+='<polyline points="'+sig+'" fill="none" stroke="#4cd97b" stroke-width="1.5" vector-effect="non-scaling-stroke"/>';
+  if(bad)svg+='<line x1="'+x(+bad[0])+'" y1="0" x2="'+x(+bad[0])+'" y2="'+Hh+'" stroke="#ff453a" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  box.innerHTML=svg+'</svg>';
+  const p=el('p','',(sig?'Green: signal. ':'')+(lq?'Blue: link quality. ':'')+(bad?'':'No drop during this flight.'));
+  if(bad){const s=el('span','drop','Signal dropped at '+dur(+bad[0])+'.');p.append(s)}
+  box.append(p);
+}
+async function loadStats(){
+  try{const t=await (await fetch('cgi-bin/flights',{cache:'no-store'})).text();conn(true);flightLog=parseFlights(t);renderStats()}
+  catch(e){conn(false)}
+}
+document.querySelectorAll('#range button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#range button').forEach(x=>x.classList.toggle('on',x==b));range=+b.dataset.r;renderStats()});
 
 loadState();
 setInterval(()=>{if(view=='clips')loadClips()},15000);

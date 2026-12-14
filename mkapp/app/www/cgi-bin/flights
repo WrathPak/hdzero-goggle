@@ -1,0 +1,29 @@
+#!/bin/sh
+# Lumen phone stats: the flight log, and one flight's signal samples.
+#   GET                      lumen/flights.csv as text
+#   GET ?signal=<clip name>  lumen/signal/<clip without extension>.csv
+# Both are plain CSV for the page to add up; see src/core/flight_log.h.
+LUMEN=${LUMEN_DIR:-/mnt/extsd/lumen}
+
+text() {
+    printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    [ -f "$1" ] && cat "$1"
+    exit 0
+}
+
+case "$QUERY_STRING" in
+signal=*)
+    name=${QUERY_STRING#signal=}
+    case "$name" in
+    "" | .* | *[!A-Za-z0-9._-]*)
+        printf 'Status: 400 Bad Request\r\nContent-Type: text/plain\r\n\r\nbad name\n'
+        exit 0
+        ;;
+    esac
+    # a favourite keeps the samples logged under its original name
+    base=${name%.*}
+    [ -f "$LUMEN/signal/$base.csv" ] || base=${base#hot_}
+    text "$LUMEN/signal/$base.csv"
+    ;;
+esac
+text "$LUMEN/flights.csv"

@@ -10,6 +10,7 @@
 DIR=${LUMEN_DVR_DIR:-$(cd "$(dirname "$0")/.." && pwd)/movies}
 NOW=${LUMEN_NOW_RECORDING:-/tmp/now_recording}
 CLIPLOG=${LUMEN_CLIP_LOG:-/mnt/extsd/lumen/clips.csv}
+SIGDIR=${LUMEN_SIGNAL_DIR:-/mnt/extsd/lumen/signal}
 # LUMEN_BB lets the host test run the goggles' busybox under qemu.
 BB=${LUMEN_BB:-/mnt/app/services/busybox/busybox}
 [ -n "$LUMEN_BB" ] || [ -x "$BB" ] || BB=
@@ -74,7 +75,7 @@ del=*)
     if [ ! -f "$DIR/$name" ]; then
         reply '{"ok":false,"error":"not found"}'
     fi
-    rm -f "$DIR/$name" "$DIR/$name.star.txt" "$DIR/${name%.*}.jpg"
+    rm -f "$DIR/$name" "$DIR/$name.star.txt" "$DIR/${name%.*}.jpg" "$SIGDIR/${name%.*}.csv"
     sync
     reply '{"ok":true}'
     ;;
@@ -92,7 +93,7 @@ cleanup=*)
         name=${entry%%:*}
         size=${entry#*:}
         valid_clip "$name" || continue
-        rm -f "$DIR/$name" "$DIR/$name.star.txt" "$DIR/${name%.*}.jpg"
+        rm -f "$DIR/$name" "$DIR/$name.star.txt" "$DIR/${name%.*}.jpg" "$SIGDIR/${name%.*}.csv"
         n=$((n + 1))
         freed=$((freed + size))
     done

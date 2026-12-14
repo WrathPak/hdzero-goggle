@@ -6,7 +6,7 @@ CGI="$(cd "$(dirname "$0")/../.." && pwd)/mkapp/app/www/cgi-bin/goggle"
 T=$(mktemp -d)
 fail=0
 check() { if ! eval "$1"; then echo "FAIL: $2"; fail=1; fi; }
-run() { LUMEN_WEB_CTL="$T/ctl" LUMEN_FLIGHTS="$T/flights.csv" QUERY_STRING="$1" REQUEST_METHOD="$2" sh "$CGI"; }
+run() { LUMEN_WEB_CTL="$T/ctl" QUERY_STRING="$1" REQUEST_METHOD="$2" sh "$CGI"; }
 
 # Goggles not running yet.
 check 'run "" GET | grep -q "not ready"' "no state yet"
@@ -56,11 +56,6 @@ check 'printf "%s" "$out" | grep -q "did not answer"' "timeout"
 check '[ -z "$(ls "$T/ctl" | grep "^req\.")" ]' "timed-out request removed"
 
 # Flight list: newest first, bad lines skipped.
-printf '%s\n' '2026-12-13 20:00:00,300,R2,a.mp4' 'oops' '2026-12-14 15:02:11,183,R1,b.mp4' '2026-12-14 16:00:00,x,R1,c.mp4' > "$T/flights.csv"
-out=$(run "flights" GET | sed '1,/^\r*$/d')
-check 'printf "%s" "$out" | python3 -c "import json,sys; j=json.load(sys.stdin)[\"flights\"]; assert [f[\"s\"] for f in j]==[183,300], j; assert j[0][\"start\"]==\"2026-12-14 15:02:11\" and j[0][\"ch\"]==\"R1\" and j[0][\"clip\"]==\"b.mp4\", j"' "flight list"
-rm -f "$T/flights.csv"
-check 'run "flights" GET | grep -q "{\"flights\":\[\]}"' "no flights yet"
 
 rm -rf "$T"
 if [ $fail = 0 ]; then echo "goggle cgi: all tests passed"; else exit 1; fi

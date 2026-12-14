@@ -249,6 +249,11 @@ static void test_flights(void) {
     fclose(f);
     flight_log_sum(NULL, NULL, &st); // no log yet
     CHECK(st.flights == 0 && st.seconds == 0);
+    CHECK(signal_score(0x00) == 100);
+    CHECK(signal_score(0x10) == 100);
+    CHECK(signal_score(0x58) == 50);
+    CHECK(signal_score(0xA0) == 0);
+    CHECK(signal_score(0xFF) == 0);
 }
 
 // Loop recording only ever deletes names the recorder makes.

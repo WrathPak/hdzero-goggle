@@ -23,6 +23,18 @@ extern "C" {
 // Formats one clips.csv line (with newline).
 int clip_log_format(char *buf, size_t size, const char *clip, long seconds);
 
+// Signal report: while recording, one line a second goes to
+// lumen/signal/<first clip without extension>.csv:
+//   12,8,74,1
+// (seconds into the flight, link quality 0-8, signal 0-100 from the
+// strongest antenna, video present 0/1). Link quality and signal are empty
+// for analog. The phone draws the flight's signal from it.
+#define SIGNAL_DIR "signal"
+
+// Raw DM5680 RSSI (lower is stronger; 0x10 and below is full bars, 0xA0 and
+// above none) to a 0-100 signal figure.
+int signal_score(int raw);
+
 typedef struct {
     int flights;
     long seconds;

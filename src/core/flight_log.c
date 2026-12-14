@@ -35,6 +35,14 @@ int clip_log_format(char *buf, size_t size, const char *clip, long seconds) {
     return snprintf(buf, size, "%s,%ld\n", cl, seconds);
 }
 
+int signal_score(int raw) {
+    if (raw <= 0x10)
+        return 100;
+    if (raw >= 0xA0)
+        return 0;
+    return 100 - (raw - 0x10) * 100 / (0xA0 - 0x10);
+}
+
 void flight_log_sum(FILE *f, const char *day, flight_stats_t *out) {
     memset(out, 0, sizeof(*out));
     char line[200];
@@ -60,8 +68,10 @@ void flight_log_sum(FILE *f, const char *day, flight_stats_t *out) {
 
 #include "core/common.hh"
 #include "core/dvr.h"
+#include "core/msp_displayport.h"
 #include "core/osd.h"
 #include "core/settings.h"
+#include "driver/dm5680.h"
 #include "platform/paths.h"
 #include "record/record_definitions.h"
 #include "ui/page_common.h"
@@ -79,16 +89,54 @@ static void current_channel(char *buf, size_t size) {
         snprintf(buf, size, "%s", channel2str(0, 0, g_setting.source.analog_channel));
 }
 
+// One signal sample, called once a second while recording.
+static void signal_sample(FILE **sig, const char *clip, long secs) {
+    if (!*sig) {
+        if (!clip[0])
+            return; // not named yet
+        char path[192], base[96];
+        snprintf(path, sizeof(path), "%s/lumen/" SIGNAL_DIR, path_extsd());
+        mkdir(path, 0755);
+        const char *slash = strrchr(clip, '/');
+        snprintf(base, sizeof(base), "%s", slash ? slash + 1 : clip);
+        char *dot = strrchr(base, '.');
+        if (dot)
+            *dot = '\0';
+        snprintf(path, sizeof(path), "%s/lumen/" SIGNAL_DIR "/%s.csv", path_extsd(), base);
+        *sig = fopen(path, "w");
+        if (!*sig)
+            return;
+    }
+    if (g_source_info.source == SOURCE_HDZERO) {
+        int raw = 0xFF;
+        for (int r = 0; r < 2; r++)
+            for (int a = 0; a < 2; a++)
+                if (rx_status[r].rx_rssi[a] < raw)
+                    raw = rx_status[r].rx_rssi[a];
+        int const video = rx_status[0].rx_valid || rx_status[1].rx_valid;
+        fprintf(*sig, "%ld,%d,%d,%d\n", secs, link_quality > 8 ? 8 : link_quality, signal_score(raw), video);
+    } else {
+        int video = 0;
+        if (g_source_info.source == SOURCE_AV_MODULE)
+            video = g_source_info.av_bay_status;
+        fprintf(*sig, "%ld,,,%d\n", secs, video);
+    }
+    fflush(*sig);
+}
+
 void flight_log_tick(void) {
     static bool was = false;
     static time_t start;
     static char channel[16], clip[96];
+    static FILE *sig = NULL;
+    static int ticks = 0;
 
     bool const now = dvr_is_recording;
     if (now && !was) {
         start = time(NULL);
         current_channel(channel, sizeof(channel));
         clip[0] = '\0';
+        ticks = 0;
     }
     if (now && clip[0] == '\0') {
         // The recorder names the file a moment after it starts.
@@ -99,6 +147,13 @@ void flight_log_tick(void) {
             clip[strcspn(clip, "\r\n")] = '\0';
             fclose(f);
         }
+    }
+    // called every 250 ms: a sample a second
+    if (now && ticks++ % 4 == 0)
+        signal_sample(&sig, clip, (long)(time(NULL) - start));
+    if (!now && sig) {
+        fclose(sig);
+        sig = NULL;
     }
     if (!now && was) {
         long const seconds = (long)(time(NULL) - start);

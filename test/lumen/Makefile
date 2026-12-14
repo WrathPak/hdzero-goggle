@@ -16,6 +16,7 @@ run: all
 	./test_lumen
 	sh ./test_clips.sh
 	sh ./test_goggle_cgi.sh
+	sh ./test_flights_cgi.sh
 	python3 ./test_mdns_live.py
 	@if command -v ffmpeg >/dev/null && command -v qemu-arm >/dev/null && [ -d $${ROOTFS:-/root/rootfs} ]; then sh ./test_fmp4_cut.sh; else echo "fmp4 cut: skipped (needs ffmpeg, qemu-arm and the BoxPro rootfs)"; fi
 

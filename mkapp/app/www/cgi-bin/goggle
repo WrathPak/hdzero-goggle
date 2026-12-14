@@ -1,13 +1,11 @@
 #!/bin/sh
 # Lumen phone settings.
 #   GET                    current settings and today's stats (JSON)
-#   GET  ?flights          the last flights logged on the SD card (JSON)
 #   POST ?k=<key>&v=<val>  change one setting; the goggle app applies it
 #                          (src/core/web_ctl.c) and answers within a moment.
 # Keys and values are checked against strict patterns here, and the app
 # checks each one again against its own list and ranges.
 CTL=${LUMEN_WEB_CTL:-/tmp/lumen_web}
-FLIGHTS=${LUMEN_FLIGHTS:-/mnt/extsd/lumen/flights.csv}
 BB=/mnt/app/services/busybox/busybox
 [ -x "$BB" ] || BB=
 
@@ -35,28 +33,6 @@ case "$QUERY_STRING" in
         exit 0
     fi
     reply '{"error":"the goggles are not ready"}'
-    ;;
-flights)
-    out='{"flights":['
-    first=1
-    if [ -f "$FLIGHTS" ]; then
-        # newest first
-        lines=$($BB tail -n 50 "$FLIGHTS" | $BB sed -n '1!G;h;$p')
-        IFS='
-'
-        for line in $lines; do
-            IFS=,
-            set -- $line
-            IFS='
-'
-            case "$2" in "" | *[!0-9]*) continue ;; esac
-            case "$1$3$4" in *[!0-9A-Za-z\ :._-]*) continue ;; esac
-            [ $first = 1 ] || out="$out,"
-            first=0
-            out="$out{\"start\":\"$1\",\"s\":$2,\"ch\":\"$3\",\"clip\":\"$4\"}"
-        done
-    fi
-    reply "$out]}"
     ;;
 k=*)
     [ "$REQUEST_METHOD" = "POST" ] || reply '{"ok":false,"error":"use POST"}'
