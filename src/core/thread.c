@@ -223,14 +223,16 @@ static void check_source_signal(int vtmg_change) {
     }
 }
 
+#define PERIPHERAL_PERIOD_US (102 * 1000)
+
 static void *thread_peripheral(void *ptr) {
     int record_vtmg_change = 0;
-    int j = 0, k = 0;
+    int k = 0;
 
+    // The work below runs every ~100 ms. It used to wake every 2 ms and count
+    // to 50 in between: the same cadence for 50 times the wake-ups.
     for (;;) {
-        if (j > 50) {
-            j = 0;
-
+        {
             fans_auto_ctrl();
             if (k++ == 4) {
                 k = 0;
@@ -281,8 +283,7 @@ static void *thread_peripheral(void *ptr) {
             scan_core_idle_tick();
 #endif
         }
-        j++;
-        usleep(2000);
+        usleep(PERIPHERAL_PERIOD_US);
     }
     return NULL;
 }
