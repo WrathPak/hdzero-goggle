@@ -27,7 +27,7 @@ start)
     stop
     rm -rf "$ROOT"
     mkdir -p "$ROOT/cgi-bin"
-    cp "$WWW/index.html" "$WWW/favicon.svg" "$WWW/apple-touch-icon.png" "$ROOT/"
+    cp "$WWW/index.html" "$WWW/favicon.svg" "$WWW/apple-touch-icon.png" "$WWW/manifest.json" "$ROOT/"
     cp "$WWW/cgi-bin/clips" "$WWW/cgi-bin/goggle" "$ROOT/cgi-bin/"
     chmod 755 "$ROOT/cgi-bin/clips" "$ROOT/cgi-bin/goggle"
     ln -s "$CLIPS" "$ROOT/movies"

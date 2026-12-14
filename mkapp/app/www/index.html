@@ -11,6 +11,7 @@
 <title>Lumen</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <style>
 :root{
   --bg:#0b0b0d;--panel:#16161a;--raised:#1f1f24;--control:#2c2c30;--hair:rgba(255,255,255,.07);
@@ -149,6 +150,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .tabbar svg{width:24px;height:24px}
 .tabbar button.on{color:var(--accent)}
 
+.offline{margin-bottom:14px;border-color:rgba(255,55,95,.35)}
+.offline b{font-size:17px}
+.offline p{margin:4px 0 0;color:var(--dim);font-size:14px}
+body.away section{opacity:.35;pointer-events:none}
 #toast{position:fixed;left:50%;bottom:calc(var(--tab) + 16px);transform:translate(-50%,10px);z-index:6;background:rgba(44,44,48,.95);backdrop-filter:blur(12px);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none!important}
@@ -162,6 +167,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
       Lumen
     </div>
     <div class="conn" id="conn"><i></i><span>Connecting…</span></div>
+  </div>
+  <div class="card offline" id="offline" hidden>
+    <b>Can't reach the goggles</b>
+    <p>Make sure they're on and on the same Wi-Fi as this phone. Trying again…</p>
   </div>
 
   <!-- Live -->
@@ -226,7 +235,16 @@ const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
 const dur=s=>s>=3600?Math.floor(s/3600)+'h '+String(Math.floor(s/60)%60).padStart(2,'0')+'m':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-function conn(ok){const c=$('conn');c.className='conn '+(ok?'ok':'bad');c.lastChild.textContent=ok?'Connected':'Offline'}
+// Two misses in a row count as offline; the page keeps trying every 3 s
+// and refreshes the open tab as soon as the goggles answer again.
+let misses=0;
+function conn(ok){
+  const was=misses>=2;misses=ok?0:misses+1;const away=misses>=2;
+  const c=$('conn');c.className='conn '+(ok?'ok':'bad');c.lastChild.textContent=ok?'Connected':'Offline';
+  $('offline').hidden=!away;document.body.classList.toggle('away',away);
+  if(was&&ok&&view!='live'&&view!='settings')setTimeout(refresh,0)}
+// Back from the background (e.g. reopening the home-screen app): update now.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastKey='';refresh()}});
 
 /* ---------------- views */
 let view='live';
@@ -335,15 +353,24 @@ async function loadState(){
   lastPoll=Date.now();loading=1;
   try{const r=await fetch('cgi-bin/goggle',{cache:'no-store'});const t=await r.text(),j=JSON.parse(t);loading=0;
     if(j.error){conn(false);$('chname').textContent='—';$('recnote').textContent=j.error;return}
-    conn(true);$('clock').textContent=j.clock;
+    conn(true);$('clock').textContent=j.clock;syncClock(j.clock);
     // the clock always ticks: redraw only when something else changed
     const key=t.replace(/"clock":"[^"]*"/,'');
     if(key==lastKey){if(pending)renderLive();return}
     lastKey=key;st=j;renderLive();renderSettings()}
   catch(e){loading=0;conn(false)}
 }
-$('setclock').onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');
-  send('clock',d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()))};
+function phoneTime(){const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
+$('setclock').onclick=()=>send('clock',phoneTime());
+// The goggles keep the phone's local time. If they're more than a minute
+// off, set them quietly once per visit so clip dates and flight times
+// come out right.
+let clockSynced=false;
+function syncClock(g){
+  if(clockSynced||!g)return;clockSynced=true;
+  const t=new Date(g.replace(' ','T'));if(isNaN(t))return;
+  if(Math.abs(Date.now()-t.getTime())>60000){send('clock',phoneTime());toast('Goggle clock set from this phone')}}
 
 /* ---------------- clips */
 let clips=[],rec='',filter='all';
@@ -395,7 +422,7 @@ async function loadStats(){
 loadState();
 setInterval(()=>{if(view=='clips')loadClips()},15000);
 // every 3 s, or every half second just after a change
-setInterval(()=>{if((view=='live'||view=='settings')&&Date.now()-lastPoll>=(Date.now()<fast||pending?500:3000))loadState()},250);
+setInterval(()=>{if((view=='live'||view=='settings'||misses>=2)&&Date.now()-lastPoll>=(Date.now()<fast||pending?500:3000))loadState()},250);
 </script>
 </body>
 </html>
