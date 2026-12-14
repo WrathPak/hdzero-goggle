@@ -20,18 +20,18 @@ extern "C" {
 #define UI_MENU_PROG_BAR_SIZE             320, 20
 #define UI_PAGE_VIEW_SIZE                 1053, 900
 #define UI_PAGE_TEXT_SIZE                 320, 60
-#define UI_PAGE_TEXT_FONT                 &lv_font_montserrat_24
+#define UI_PAGE_TEXT_FONT                 &inter_regular_21
 #define UI_PAGE_TEXT_PAD                  12
-#define UI_PAGE_LABEL_FONT                &lv_font_montserrat_16
+#define UI_PAGE_LABEL_FONT                &inter_regular_17
 #define UI_PAGE_LABEL_SIZE(cols)          320 * cols, 60
 #define UI_PAGE_LABEL_COMPACT_SIZE(cols)  120 * cols
-#define UI_PAGE_INFO_FONT                 &lv_font_montserrat_18
+#define UI_PAGE_INFO_FONT                 &inter_regular_19
 #define UI_PAGE_INFO_SIZE(cols)           320 * cols, 40
 #define UI_PAGE_MSG_BOX_SIZE              600
 #define UI_PAGE_BUTTON_SIZE               160, 60
 #define UI_PAGE_BUTTON_COMPACT_SIZE       120
 #define UI_PAGE_SLIDER_SIZE               320, 60
-#define UI_PAGE_SLIDER_RANGE_SIZE         320, 3
+#define UI_PAGE_SLIDER_RANGE_SIZE         320, 8
 #define UI_PAGE_SLIDER_GROUP_SIZE         160, 60
 #define UI_PAGE_SLIDER_COMPACT_SIZE       200, 40
 #define UI_PAGE_SLIDER_COMPACT_GROUP_SIZE 160, 40
@@ -52,7 +52,7 @@ extern "C" {
 #define UI_MPLAYER_SLD_WIDTH              400
 #define UI_MPLAYER_SLD_HEIGHT             3
 #define UI_PLAYER_TEXT_FONT               &lv_font_montserrat_26
-#define UI_AUTOSCAN_COLS                  160, 150, 180, 220, 180, 160, LV_GRID_TEMPLATE_LAST
+#define UI_AUTOSCAN_COLS                  THEME_ROW_PAD_X, 150, 180, 220, 180, 160, LV_GRID_TEMPLATE_LAST
 #define UI_AUTOSCAN_ROWS                  60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 // Keep the FHD scan grid inside UI_SCANNOW_SCANNER_GRID_W; the G2 instruction
 // label otherwise extends past the page and loses the end of "scan".
@@ -68,11 +68,11 @@ extern "C" {
 #define UI_SCANNOW_SCANNER_ROWS           60, 60, 80, LV_GRID_TEMPLATE_LAST
 #define UI_SCANNOW_SIGNAL_COLS            120, 80, 80, 180, 100, 80, 80, 180, LV_GRID_TEMPLATE_LAST
 #define UI_SCANNOW_SIGNAL_ROWS            60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_SCANNOW_READY_FONT             &lv_font_montserrat_26
+#define UI_SCANNOW_READY_FONT             &inter_medium_21
 #define UI_SCANNOW_READY_PAD              12
-#define UI_SCANNOW_NOTE_FONT              &lv_font_montserrat_26
+#define UI_SCANNOW_NOTE_FONT              &inter_regular_19
 #define UI_SCANNOW_NOTE_PAD               12
-#define UI_SCANNOW_CHAN_FONT              &lv_font_montserrat_40
+#define UI_SCANNOW_CHAN_FONT              &inter_semibold_36
 #define UI_SCANNOW_CHAN_PAD               12
 #define UI_SCANNOW_PAGE_PAD               60
 // Scan-mode picker (G2 only; G1 has a single protocol and no mode buttons).
@@ -103,34 +103,34 @@ extern "C" {
 #define UI_SCANNOW_SCANNER_PAD_LEFT       20
 #endif
 #define UI_SCANNOW_SCANNER_SIZE           UI_SCANNOW_SCANNER_GRID_W, 250
-#define UI_SCANNOW_PROG_BAR_SIZE          UI_SCANNOW_PROG_BAR_W, 50
+#define UI_SCANNOW_PROG_BAR_SIZE          UI_SCANNOW_PROG_BAR_W, 10
 #define UI_SCANNOW_FREQ_SIZE              1053, 500
-#define UI_CLOCK_COLS                     160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_CLOCK_COLS                     THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_CLOCK_ROWS                     60, 60, 60, 60, 60, 15, 10, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_CLOCK_DATE_PAD                 8
-#define UI_ELRS_COLS                      160, 220, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_ELRS_COLS                      THEME_ROW_PAD_X, 220, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_ELRS_ROWS                      60, 60, 60, 60, 60, 60, 60, 40, 40, 60, 60, 40, 40, 40, LV_GRID_TEMPLATE_LAST
-#define UI_FANS_COLS                      160, 160, 160, 160, 140, 160, LV_GRID_TEMPLATE_LAST
+#define UI_FANS_COLS                      THEME_ROW_PAD_X, 160, 160, 160, 140, 160, LV_GRID_TEMPLATE_LAST
 #define UI_FANS_ROWS                      60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_HT_COLS                        160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_HT_COLS                        THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_HT_ROWS                        55, 55, 55, 55, 55, 55, 60, 30, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_HT_CALIBRATION_SIZE            500, 25
-#define UI_IMAGESETTING_COLS              160, 160, 160, 160, 140, 220, LV_GRID_TEMPLATE_LAST
+#define UI_IMAGESETTING_COLS              THEME_ROW_PAD_X, 160, 160, 160, 140, 220, LV_GRID_TEMPLATE_LAST
 #define UI_IMAGESETTING_ROWS              60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_INPUT_COLS                     160, 200, 160, 160, 160, 120, LV_GRID_TEMPLATE_LAST
+#define UI_INPUT_COLS                     THEME_ROW_PAD_X, 200, 160, 160, 160, 120, LV_GRID_TEMPLATE_LAST
 #define UI_INPUT_ROWS                     60, 60, 60, 60, 60, 60, 60, 60, 80, LV_GRID_TEMPLATE_LAST
 #define UI_INPUT_OPTION_HEIGHT            300
 #define UI_INPUT_DROPDOWN_WIDTH           320
-#define UI_OSD_COLS                       160, 180, 160, 160, 120, 160, LV_GRID_TEMPLATE_LAST
+#define UI_OSD_COLS                       THEME_ROW_PAD_X, 180, 160, 160, 120, 160, LV_GRID_TEMPLATE_LAST
 #define UI_OSD_ROWS                       60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_OSD_TEXT_FONT                  &lv_font_montserrat_20
 #define UI_PLAYBACK_COLS                  320, 320, 320, LV_GRID_TEMPLATE_LAST
 #define UI_PLAYBACK_ROWS                  150, 30, 150, 30, 150, 30, 30, LV_GRID_TEMPLATE_LAST
-#define UI_POWER_COLS                     160, 160, 160, 160, 120, 210, LV_GRID_TEMPLATE_LAST
+#define UI_POWER_COLS                     THEME_ROW_PAD_X, 160, 160, 160, 120, 210, LV_GRID_TEMPLATE_LAST
 #define UI_POWER_ROWS                     60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_RECORD_COLS                    160, 200, 200, 160, 120, 120, LV_GRID_TEMPLATE_LAST
+#define UI_RECORD_COLS                    THEME_ROW_PAD_X, 200, 200, 160, 120, 120, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_ROWS                    60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_AUDIO_COLS                     160, 200, 200, 160, 120, 120, LV_GRID_TEMPLATE_LAST
+#define UI_AUDIO_COLS                     THEME_ROW_PAD_X, 200, 200, 160, 120, 120, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_ROWS                     50, 50, 50, 50, 50, 50, 50, 50, 50, 50, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_TEST_BUTTON_WIDTH        122
 #define UI_AUDIO_TEST_BUTTON_HEIGHT       40
@@ -138,13 +138,13 @@ extern "C" {
 // Idle test-button grey. Kept distinct from UI_STYLE_SELECT_BG_COLOR
 // (0x646464 here) so the boxes stay visible when the Run Test row is selected.
 #define UI_AUDIO_TEST_BTN_BG              0x404040
-#define UI_SOURCE_COLS                    160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_SOURCE_COLS                    THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_SOURCE_ROWS                    60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_STORAGE_COLS                   160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_STORAGE_COLS                   THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_STORAGE_ROWS                   60, 60, 60, 60, 60, 60, 60, 40, LV_GRID_TEMPLATE_LAST
-#define UI_VERSION_COLS                   160, 160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_VERSION_COLS                   THEME_ROW_PAD_X, 160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_ROWS                   60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
-#define UI_ANALOG_RSSI_COLS               160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_ANALOG_RSSI_COLS               THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_ANALOG_RSSI_ROWS               60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_FIRMWARE_MIN_SIZE      600
 #define UI_VERSION_FIRMWARE_MAX_SIZE      825
@@ -154,9 +154,9 @@ extern "C" {
 #define UI_VERSION_FIRMWARE_MSGBOX_ROWS   60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_FIRMWARE_MSGBOX_SIZE   600, 40
 #define UI_VERSION_PROGRESS_BAR_SIZE      320, 20
-#define UI_WIFI_COLS                      160, 160, 160, 180, 160, 160, LV_GRID_TEMPLATE_LAST
+#define UI_WIFI_COLS                      THEME_ROW_PAD_X, 160, 160, 180, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_WIFI_ROWS                      60, 60, 60, 60, 60, 60, 60, 60, 40, LV_GRID_TEMPLATE_LAST
-#define UI_STYLE_SUBMENU_PAD_TOP          96
+#define UI_STYLE_SUBMENU_PAD_TOP          24
 #define UI_STYLE_SUBMENU_PAD_LEFT         48
 
 #define UI_KEYBOARD_TEXT_ALIGN                 0, -372
