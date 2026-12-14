@@ -2,7 +2,12 @@
  * MHz with the analog receiver (as the Spectrum page does) and publishes the
  * levels as JSON for cgi-bin/goggle?spectrum to pass on. The phone touches
  * WEB_CTL_DIR/spectrum_want on every poll; the sweep stops a few seconds after
- * it goes quiet. HDZero video is untouched: only the analog receiver moves. */
+ * it goes quiet. HDZero video is untouched: only the analog receiver moves.
+ *
+ * While the receiver shows analog video it can't sweep without leaving the
+ * pilot's channel, so instead it reports that channel's signal live, and
+ * sweeps the band once when the phone asks (WEB_CTL_DIR/spectrum_sweep),
+ * which drops the analog picture for about 3 s. Never while recording. */
 #include "core/spectrum_web.h"
 
 #if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
@@ -16,6 +21,7 @@
 
 #include "core/app_state.h"
 #include "core/common.hh"
+#include "core/dvr.h"
 #include "core/scan_core.h"
 #include "core/settings.h"
 #include "core/web_ctl.h"
@@ -28,6 +34,8 @@
 #define PUBLISH_PTS 8  // publish every few points, so the bars fill in live
 
 static uint8_t level[SPECTRUM_POINTS], peak[SPECTRUM_POINTS];
+static int live = -1;      // the analog channel's signal, while it shows video
+static time_t swept_at;    // when the last one-off analog sweep finished
 static volatile bool goggle_page_open;
 
 void spectrum_web_goggle_page(bool open) {
@@ -52,6 +60,12 @@ static const char *blocked_reason(void) {
     return NULL;
 }
 
+static bool sweep_asked(void) {
+    char path[64];
+    snprintf(path, sizeof(path), "%s/spectrum_sweep", WEB_CTL_DIR);
+    return unlink(path) == 0;
+}
+
 static void publish(const char *state, int sweeps, int point) {
     char tmp[64], path[64];
     snprintf(tmp, sizeof(tmp), "%s/spectrum.tmp", WEB_CTL_DIR);
@@ -59,8 +73,9 @@ static void publish(const char *state, int sweeps, int point) {
     FILE *f = fopen(tmp, "w");
     if (!f)
         return;
-    fprintf(f, "{\"state\":\"%s\",\"sweeps\":%d,\"point\":%d,\"min\":%d,\"step\":%d,\"level\":[",
-            state, sweeps, point, SPECTRUM_MIN_MHZ, SPECTRUM_STEP_MHZ);
+    long const ago = swept_at ? (long)(time(NULL) - swept_at) : -1;
+    fprintf(f, "{\"state\":\"%s\",\"sweeps\":%d,\"point\":%d,\"min\":%d,\"step\":%d,\"live\":%d,\"swept\":%ld,\"level\":[",
+            state, sweeps, point, SPECTRUM_MIN_MHZ, SPECTRUM_STEP_MHZ, live, ago);
     for (int i = 0; i < SPECTRUM_POINTS; i++)
         fprintf(f, "%s%d", i ? "," : "", level[i]);
     fputs("],\"peak\":[", f);
@@ -69,6 +84,27 @@ static void publish(const char *state, int sweeps, int point) {
     fputs("]}\n", f);
     if (fclose(f) == 0)
         rename(tmp, path);
+}
+
+static uint8_t strength_now(void) {
+    return spectrum_strength(rtc6715_get_rssi(), g_setting.analog_rssi.calib_min, g_setting.analog_rssi.calib_max);
+}
+
+// One pass of the band on the receiver that shows analog video, then back to
+// the pilot's channel. Stops early if the source changes.
+static void analog_sweep_once(void) {
+    memset(level, 0, sizeof(level));
+    memset(peak, 0, sizeof(peak));
+    for (int i = 0; i < SPECTRUM_POINTS && g_source_info.source == SOURCE_AV_MODULE; i++) {
+        rtc6715_set_freq(spectrum_point_mhz(i));
+        usleep(TICK_MS * 1000);
+        level[i] = peak[i] = strength_now();
+        if (i % PUBLISH_PTS == 0)
+            publish("analog_sweep", 0, i);
+    }
+    if (g_source_info.source == SOURCE_AV_MODULE)
+        rtc6715.set_ch(g_setting.source.analog_channel - 1);
+    swept_at = time(NULL);
 }
 
 static void *spectrum_thread(void *arg) {
@@ -80,6 +116,23 @@ static void *spectrum_thread(void *arg) {
         bool const wanted = phone_wants();
         const char *const blocked = wanted ? blocked_reason() : NULL;
 
+        if (wanted && blocked && !strcmp(blocked, "analog")) {
+            if (on) // a sweep was running when analog took the receiver
+                on = false;
+            if (sweep_asked()) {
+                if (dvr_is_recording)
+                    publish("analog_recording", 0, -1);
+                else
+                    analog_sweep_once();
+                idle_ticks = 0;
+            }
+            if (idle_ticks++ % 5 == 0) { // four times a second
+                live = strength_now();
+                publish("analog", 0, -1);
+            }
+            continue;
+        }
+        live = -1;
         if (!wanted || blocked) {
             if (on) {
                 // Leave the receiver to an analog source that just took it;

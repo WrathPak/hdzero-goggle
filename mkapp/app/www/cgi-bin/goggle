@@ -16,10 +16,12 @@ reply() {
 }
 
 case "$QUERY_STRING" in
-spectrum)
+spectrum | spectrum_sweep)
     # The app sweeps while this file is fresh (src/core/spectrum_web.c).
+    # spectrum_sweep also asks for one pass while analog video uses the receiver.
     [ -d "$CTL" ] || reply '{"state":"off"}'
     : > "$CTL/spectrum_want"
+    [ "$QUERY_STRING" = spectrum_sweep ] && : > "$CTL/spectrum_sweep"
     if [ -s "$CTL/spectrum.json" ] &&
         [ $(($(date +%s) - $($BB stat -c %Y "$CTL/spectrum.json"))) -lt 3 ]; then
         printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'

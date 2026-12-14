@@ -110,8 +110,12 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .update b{color:var(--green)}
 .vitals{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 .vitals .warn{color:var(--gold)}.vitals .crit{color:var(--red)}
-#specsvg{width:100%;height:150px;display:block;margin-top:14px}
+#specsvg{width:100%;height:160px;display:block;margin-top:14px}
 .specnote{font-size:13px;color:var(--dim);margin-top:8px}
+.livehead{display:flex;justify-content:space-between;font-size:14px;margin-top:12px}
+.livebar{height:10px;border-radius:5px;background:rgba(255,255,255,.08);margin:6px 0 12px;overflow:hidden}
+.livebar i{display:block;height:100%;width:0;border-radius:5px;transition:width .2s}
+#specsweep{width:100%;margin-bottom:6px}
 .clearch{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .clearch button{border:0;border-radius:999px;padding:7px 14px;background:rgba(48,209,88,.16);color:var(--green);font-weight:600;font-size:14px}
 
@@ -238,7 +242,12 @@ body.away section{opacity:.35;pointer-events:none}
     <div class="card" id="speccard" hidden>
       <div class="cardhead"><h3>Spectrum</h3><button class="btn blue" id="specbtn">Scan</button></div>
       <div id="specbody" hidden>
-        <svg id="specsvg" viewBox="0 0 330 130" preserveAspectRatio="none"></svg>
+        <div id="speclive" hidden>
+          <div class="livehead"><span id="speclivech"></span><b id="speclivev"></b></div>
+          <div class="livebar"><i id="speclivebar"></i></div>
+          <button class="btn" id="specsweep">Sweep the band</button>
+        </div>
+        <svg id="specsvg" viewBox="0 0 330 140" preserveAspectRatio="none"></svg>
         <div class="specnote" id="specnote">Starting…</div>
         <div class="clearch" id="clearch"></div>
       </div>
@@ -346,7 +355,8 @@ async function send(k,v){
    analog receiver while this card polls (src/core/spectrum_web.c) */
 let specOn=false,specTimer=0;
 const RACE=[5658,5695,5732,5769,5806,5843,5880,5917];
-const SPEC_WHY={analog:'The analog receiver is showing your video. Switch the goggles to HDZero to scan.',
+let sweepAsk=false;
+const SPEC_WHY={analog_recording:'Not while recording: a sweep would put 3 s of snow in your clip.',
   goggle_page:'The goggles\' own Spectrum page is open.',menu:'Close the goggles\' menu to scan: menu pages share the receiver.',
   off:'Spectrum needs the goggles\' analog receiver.'};
 /* ---------------- spotter view
@@ -432,10 +442,19 @@ $('spotvid').onclick=e=>{const v=e.target;(v.requestFullscreen||v.webkitEnterFul
 function specStop(){specOn=false;clearTimeout(specTimer);$('specbody').hidden=true;$('specbtn').textContent='Scan'}
 async function specPoll(){
   if(!specOn)return;
-  let j=null;try{j=await (await fetch('cgi-bin/goggle?spectrum',{cache:'no-store'})).json()}catch(e){}
+  const q=sweepAsk?'spectrum_sweep':'spectrum';sweepAsk=false;
+  let j=null;try{j=await (await fetch('cgi-bin/goggle?'+q,{cache:'no-store'})).json()}catch(e){}
   if(!specOn)return;
-  if(j&&j.level)drawSpec(j);
-  $('specnote').textContent=!j?'Cannot reach the goggles':j.state=='scanning'?(j.sweeps?'Live · a sweep every 3 s · any video transmitter shows':'First sweep… ('+Math.round(100*j.point/j.level.length)+'%)'):j.state=='starting'?'Starting…':SPEC_WHY[j.state]||j.state;
+  // On analog the receiver is showing your video: it reports your channel's
+  // signal live, and sweeps the band only when asked (video drops ~3 s).
+  const an=!!j&&/^analog/.test(j.state),sweeping=an&&j.state=='analog_sweep',hasSweep=an&&(sweeping||j.swept>=0);
+  $('speclive').hidden=!an;$('specsvg').style.display=an&&!hasSweep?'none':'';
+  if(an){const v=Math.max(0,j.live);$('speclivech').textContent='Your channel'+(st?' · '+st.channel+' · '+st.freq+' MHz':'');
+    $('speclivev').textContent=j.live<0?'…':v+'%';const bar=$('speclivebar');bar.style.width=v+'%';bar.style.background=v>=60?'#30d158':v>=30?'#ffd60a':'#ff375f';
+    const sw=$('specsweep');sw.disabled=sweeping||!!(st&&st.recording);sw.textContent=sweeping?'Sweeping… ('+Math.round(100*j.point/j.level.length)+'%)':'Sweep the band (video drops ~3 s)'}
+  if(j&&j.level&&(!an||hasSweep))drawSpec(an?Object.assign({},j,{sweeps:sweeping?0:1}):j);
+  $('specnote').textContent=!j?'Cannot reach the goggles':an?(st&&st.recording?'Not while recording: a sweep would put 3 s of snow in your clip.':
+    sweeping?'Sweeping the band…':j.swept>=0?'Band sweep from '+(j.swept<60?j.swept+' s':Math.round(j.swept/60)+' min')+' ago':'Your analog video uses the receiver, so the band is swept only when you ask.'):j.state=='scanning'?(j.sweeps?'Live · a sweep every 3 s · any video transmitter shows':'First sweep… ('+Math.round(100*j.point/j.level.length)+'%)'):j.state=='starting'?'Starting…':SPEC_WHY[j.state]||j.state;
   specTimer=setTimeout(specPoll,400)}
 function drawSpec(j){
   const n=j.level.length,W=330,H=110,bw=W/n,mhz=i=>j.min+i*j.step,x=f=>(f-j.min)/j.step*bw+bw/2;
@@ -445,15 +464,18 @@ function drawSpec(j){
     g+='<rect x="'+(i*bw+.4).toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+(bw-.8).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+col(v)+'" opacity="'+(j.point==i?1:.85)+'"/>';
     if(pk>v)g+='<rect x="'+(i*bw+.4).toFixed(1)+'" y="'+(H-pk/100*(H-4)-1).toFixed(1)+'" width="'+(bw-.8).toFixed(1)+'" height="1.5" fill="#fff" opacity=".5"/>'}
   RACE.forEach((f,k)=>{g+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="0" y2="'+H+'" stroke="rgba(255,255,255,.12)"/><text x="'+x(f)+'" y="'+(H+14)+'" fill="rgba(255,255,255,.6)" font-size="10" text-anchor="middle">R'+(k+1)+'</text>'});
-  [5300,5950].forEach(f=>{g+='<text x="'+(f==5300?0:W)+'" y="'+(H+14)+'" fill="rgba(255,255,255,.35)" font-size="9" text-anchor="'+(f==5300?'start':'end')+'">'+f+'</text>'});
+  [5300,5950].forEach(f=>{g+='<text x="'+(f==5300?0:W)+'" y="'+(H+26)+'" fill="rgba(255,255,255,.35)" font-size="9" text-anchor="'+(f==5300?'start':'end')+'">'+f+'</text>'});
   $('specsvg').innerHTML=g;
   // clearest race channels (busiest point within 15 MHz, as the goggles' page), after a full sweep
   const cc=$('clearch');cc.replaceChildren();if(!j.sweeps)return;
   const lv=RACE.map((f,k)=>({k,f,v:Math.max(...j.peak.filter((_,i)=>Math.abs(mhz(i)-f)<=15))})).sort((a,b)=>a.v-b.v).filter(c=>c.v<20).slice(0,3);
   if(!lv.length){cc.append(el('span','specnote','Every race channel has a signal on it.'));return}
   cc.append(el('span','specnote','Clearest:'));
-  for(const c of lv){const b=el('button','','R'+(c.k+1));b.onclick=()=>tune({k:'hdz',v:'0.'+(c.k+1),label:'R'+(c.k+1),f:c.f});cc.append(b)}
+  // On analog, the clearest race channel tunes the analog receiver there.
+  const onAn=st&&st.source=='analog',rb=ABANDS.indexOf('R');
+  for(const c of lv){const b=el('button','','R'+(c.k+1));b.onclick=()=>tune(onAn&&rb>=0?{k:'analog',v:String(rb*8+c.k+1),label:'R'+(c.k+1),f:c.f}:{k:'hdz',v:'0.'+(c.k+1),label:'R'+(c.k+1),f:c.f});cc.append(b)}
 }
+$('specsweep').onclick=()=>{sweepAsk=true;$('specsweep').disabled=true;$('specsweep').textContent='Sweeping…'};
 $('specbtn').onclick=()=>{if(specOn){specStop();return}specOn=true;$('specbody').hidden=false;$('specbtn').textContent='Stop';$('specnote').textContent='Starting…';specPoll()};
 
 // Quad profiles: tap to switch (channel, OSD, audio and logo), hold to delete.
