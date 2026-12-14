@@ -417,18 +417,18 @@ static bool phone_watching(void) {
 
 static void *web_ctl_thread(void *arg) {
     (void)arg;
+    // 50 ms ticks: a tap on the phone is picked up almost at once.
     int ticks = 0;
     for (;;) {
-        flight_log_tick();
+        if (ticks % 5 == 0)
+            flight_log_tick();
         if (g_setting.record.web) {
             handle_requests();
-            if (++ticks >= 4) { // state once a second
-                ticks = 0;
-                if (phone_watching())
-                    write_state();
-            }
+            if (ticks == 0 && phone_watching()) // state once a second
+                write_state();
         }
-        usleep(250 * 1000);
+        ticks = (ticks + 1) % 20;
+        usleep(50 * 1000);
     }
     return NULL;
 }

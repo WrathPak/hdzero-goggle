@@ -73,8 +73,9 @@ k=*)
     printf '%s=%s\n' "$key" "$val" > "$CTL/tmp.$id"
     mv "$CTL/tmp.$id" "$CTL/req.$id"
     n=0
-    while [ ! -f "$CTL/res.$id" ] && [ $n -lt 40 ]; do
-        $BB usleep 100000 2>/dev/null || sleep 1
+    # a channel change takes a moment while the receiver switches
+    while [ ! -f "$CTL/res.$id" ] && [ $n -lt 100 ]; do
+        $BB usleep 50000 2>/dev/null || sleep 1
         n=$((n + 1))
     done
     if [ ! -f "$CTL/res.$id" ]; then

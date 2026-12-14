@@ -46,10 +46,16 @@ main{padding:12px 12px 40px}
 .row input[type=range]{flex:1;accent-color:var(--accent)}
 .row output{flex:0 0 52px;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
 .row select{flex:0 1 60%;background:var(--line);color:var(--text);border:0;border-radius:10px;padding:8px;font:inherit}
-.chips{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:6px 0 10px}
-.chips button{border:0;border-radius:8px;padding:9px 0;background:var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:600}
+.band{display:flex;align-items:center;gap:8px;margin:8px 0}
+.band>span{flex:0 0 38px;color:var(--dim);font-size:12px;font-weight:600;text-transform:uppercase}
+.chips{flex:1;display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.chips button{border:0;border-radius:9px;padding:11px 0;background:var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:600;touch-action:manipulation}
 .chips button.on{background:var(--accent);color:#fff}
+.chips button.wait{background:var(--accent);color:#fff;animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:1}to{opacity:.45}}
+#gtabs{margin-top:2px}
 .now{font-size:22px;font-weight:700}
+.now.wait{color:var(--accent)}
 .sub{color:var(--dim);font-size:13px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats b{display:block;font-size:22px}
@@ -80,6 +86,12 @@ footer{color:var(--dim);font-size:12px;text-align:center;padding:0 20px 30px}
       <button data-f="today">Today</button>
     </div>
   </div>
+  <div class="seg" id="gtabs" hidden>
+    <button data-g="channel" class="on">Channel</button>
+    <button data-g="image">Image</button>
+    <button data-g="record">Recording</button>
+    <button data-g="system">System</button>
+  </div>
 </header>
 
 <main id="v-clips"><div class="grid" id="list"></div>
@@ -91,21 +103,27 @@ footer{color:var(--dim);font-size:12px;text-align:center;padding:0 20px 30px}
     <div class="sub" id="nowsub"></div>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="recbtn">Start Recording</button></div>
   </div>
+  <section id="g-channel">
   <div class="card">
-    <h2>Channel</h2>
     <div class="seg" id="chkind"><button data-k="hdz" class="on">HDZero</button><button data-k="analog">Analog</button></div>
     <div id="hdzchips"></div>
     <div id="anachips" hidden></div>
-    <div class="sub">Tapping a channel switches the goggles to it and shows video.</div>
+    <div class="sub">Tap a channel: the goggles switch to it and show video.</div>
   </div>
+  </section>
+  <section id="g-image" hidden>
   <div class="card">
     <h2>Image <span id="imgkind"></span></h2>
     <div id="image"></div>
   </div>
+  </section>
+  <section id="g-record" hidden>
   <div class="card">
     <h2>Recording</h2>
     <div id="record"></div>
   </div>
+  </section>
+  <section id="g-system" hidden>
   <div class="card">
     <h2>Fans</h2>
     <div id="fans"></div>
@@ -118,6 +136,7 @@ footer{color:var(--dim);font-size:12px;text-align:center;padding:0 20px 30px}
     <h2>Clock</h2>
     <div class="row"><span id="clock">…</span><button class="btn" style="flex:0 0 auto;padding:9px 14px" id="setclock">Use phone time</button></div>
   </div>
+  </section>
 </main>
 
 <main id="v-stats" hidden>
@@ -144,7 +163,10 @@ let view='clips';
 document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{
   view=b.dataset.v;document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('on',x==b));
   for(const v of ['clips','goggles','stats'])$('v-'+v).hidden=v!=view;
-  $('clipshead').hidden=view!='clips';refresh()});
+  $('clipshead').hidden=view!='clips';$('gtabs').hidden=view!='goggles';scrollTo(0,0);refresh()});
+document.querySelectorAll('#gtabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#gtabs button').forEach(x=>x.classList.toggle('on',x==b));
+  for(const g of ['channel','image','record','system'])$('g-'+g).hidden=g!=b.dataset.g;scrollTo(0,0)});
 function refresh(){if(view=='clips')load();else if(view=='goggles')loadState();else loadStats()}
 
 /* ---------------- clips */
@@ -184,22 +206,45 @@ async function remove(c){
 document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('on',x==b));filter=b.dataset.f;render()});
 
 /* ---------------- goggles */
-let st=null,busy=0,hold=0,lastKey='';
+let st=null,busy=0,loading=0,hold=0,lastKey='',fast=0,lastPoll=0;
+// pending: the channel just tapped, shown at once until the goggles report it
+let pending=null;
 async function send(k,v){
-  busy++;
+  busy++;let ok=false;
   try{const r=await fetch('cgi-bin/goggle?k='+encodeURIComponent(k)+'&v='+encodeURIComponent(v),{method:'POST'});const j=await r.json();
-    if(!j.ok)toast('Not changed: '+j.error);}
+    ok=j.ok;if(!j.ok)toast('Not changed: '+j.error);}
   catch(e){toast('Cannot reach the goggles')}
-  busy--;setTimeout(loadState,300)
+  busy--;if(!ok&&pending&&pending.k==k){pending=null;if(st)renderChannel()}
+  lastKey='';fast=Date.now()+5000;loadState()
 }
-const HDZ=[['R1',0,1],['R2',0,2],['R3',0,3],['R4',0,4],['R5',0,5],['R6',0,6],['R7',0,7],['R8',0,8],['E1',0,9],['F1',0,10],['F2',0,11],['F4',0,12],
-           ['L1',1,1],['L2',1,2],['L3',1,3],['L4',1,4],['L5',1,5],['L6',1,6],['L7',1,7],['L8',1,8]];
+function tune(k,v,label){pending={k,v,label,until:Date.now()+10000};renderChannel();send(k,v)}
+const HDZ=[['Race',[['R1',0,1],['R2',0,2],['R3',0,3],['R4',0,4],['R5',0,5],['R6',0,6],['R7',0,7],['R8',0,8]]],
+           ['',[['E1',0,9],['F1',0,10],['F2',0,11],['F4',0,12]]],
+           ['Low',[['L1',1,1],['L2',1,2],['L3',1,3],['L4',1,4],['L5',1,5],['L6',1,6],['L7',1,7],['L8',1,8]]]];
 const BANDS=['A','B','E','F','R','L'];
-function chips(box,items,cur,onpick){
-  box.replaceChildren();const g=el('div','chips');
-  for(const it of items){const b=el('button',it.on?'on':'',it.t);b.onclick=()=>onpick(it);g.append(b)}
-  box.append(g)
+// rows: [label, [{t, k, v, cur}]]
+function chips(box,rows){
+  box.replaceChildren();
+  for(const [label,items] of rows){
+    const r=el('div','band'),g=el('div','chips');r.append(el('span','',label));
+    for(const it of items){
+      const mine=pending?pending.k==it.k&&pending.v==it.v:it.cur;
+      const b=el('button',mine?(pending?'wait':'on'):'',it.t);b.onclick=()=>tune(it.k,it.v,it.t);g.append(b)}
+    r.append(g);box.append(r)}
 }
+function renderChannel(){
+  const s=st;
+  if(pending&&(Date.now()>pending.until||(s.channel==pending.label&&(pending.k=='hdz')==(s.source=='hdzero'))))pending=null;
+  const now=$('now');now.classList.toggle('wait',!!pending);
+  now.textContent=pending?'Switching to '+pending.label+'…':
+    (s.source=='hdzero'?'HDZero ':s.source=='analog'?'Analog ':'')+(s.channel||'No video source')+(s.freq?' · '+s.freq+' MHz':'');
+  $('nowsub').textContent=(s.video?'Showing video':'In the menus')+(s.auto_detect?' · Auto Detect on':'');
+  chips($('hdzchips'),HDZ.map(([label,list])=>[label,list.map(([t,b,c])=>({t,k:'hdz',v:b+'.'+c,cur:s.source=='hdzero'&&s.hdz_band==b&&s.hdz_ch==c}))]));
+  $('chkind').hidden=!s.has_analog;
+  if(s.has_analog)chips($('anachips'),BANDS.map((band,bi)=>[band,[1,2,3,4,5,6,7,8].map(c=>({t:band+c,k:'analog',v:String(bi*8+c),cur:s.source=='analog'&&s.analog_ch==bi*8+c}))]));
+}
+let kindSet=false;
+function showKind(k){kind=k;document.querySelectorAll('#chkind button').forEach(x=>x.classList.toggle('on',x.dataset.k==k));$('hdzchips').hidden=k!='hdz';$('anachips').hidden=k!='analog'}
 function seg(opts,cur,onpick){const s=el('div','seg');opts.forEach(([t,v])=>{const b=el('button',v==cur?'on':'',t);b.onclick=()=>onpick(v);s.append(b)});return s}
 function row(label,ctrl){const r=el('div','row');r.append(el('label','',label),ctrl);return r}
 function slider(label,key,min,max,val,fmt,scale){
@@ -211,20 +256,14 @@ function slider(label,key,min,max,val,fmt,scale){
 }
 function toggle(label,key,val){return row(label,seg([['On',1],['Off',0]],val,v=>send(key,v)))}
 let kind='hdz';
-document.querySelectorAll('#chkind button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;document.querySelectorAll('#chkind button').forEach(x=>x.classList.toggle('on',x==b));$('hdzchips').hidden=kind!='hdz';$('anachips').hidden=kind!='analog'});
+document.querySelectorAll('#chkind button').forEach(b=>b.onclick=()=>{kindSet=true;showKind(b.dataset.k)});
 function renderState(){
   const s=st;
-  $('now').textContent=(s.source=='hdzero'?'HDZero ':s.source=='analog'?'Analog ':'')+(s.channel||'No video source')+(s.freq?' · '+s.freq+' MHz':'');
-  $('nowsub').textContent=(s.video?'Showing video':'In the menus')+(s.auto_detect?' · Auto Detect on':'');
+  // open on the band list for the source the goggles are using
+  if(!kindSet&&s.has_analog)showKind(s.source=='analog'?'analog':'hdz');
+  renderChannel();
   const rb=$('recbtn');rb.textContent=s.recording?'Stop Recording':'Start Recording';rb.className='btn '+(s.recording?'stop':'main');
   rb.disabled=!s.video;rb.onclick=()=>send('rec',s.recording?'stop':'start');
-
-  chips($('hdzchips'),HDZ.map(([t,b,c])=>({t,b,c,on:s.source=='hdzero'&&s.hdz_band==b&&s.hdz_ch==c})),0,it=>send('hdz',it.b+'.'+it.c));
-  $('chkind').hidden=!s.has_analog;
-  if(s.has_analog){
-    const items=[];BANDS.forEach((band,bi)=>{for(let c=1;c<=8;c++){const n=bi*8+c;items.push({t:band+c,n,on:s.source=='analog'&&s.analog_ch==n})}});
-    chips($('anachips'),items,0,it=>send('analog',it.n));
-  }
 
   const im=s.image;$('imgkind').textContent='('+(im.kind=='hdzero'?'HDZero':'analog')+' video)';
   const imgBox=$('image');
@@ -259,13 +298,14 @@ function renderState(){
   $('clock').textContent=s.clock;
 }
 async function loadState(){
-  if(busy||Date.now()<hold)return;
-  try{const r=await fetch('cgi-bin/goggle',{cache:'no-store'});const t=await r.text(),j=JSON.parse(t);
+  if(busy||loading||Date.now()<hold)return;
+  lastPoll=Date.now();loading=1;
+  try{const r=await fetch('cgi-bin/goggle',{cache:'no-store'});const t=await r.text(),j=JSON.parse(t);loading=0;
     if(j.error){$('now').textContent=j.error;return}
     // the clock always ticks: redraw the rest only when a setting changed
     const key=t.replace(/"clock":"[^"]*"/,'');$('clock').textContent=j.clock;
-    if(key==lastKey)return;lastKey=key;st=j;renderState()}
-  catch(e){$('now').textContent='Cannot reach the goggles. Check Wi-Fi and reload.'}
+    if(key==lastKey){if(pending)renderChannel();return}lastKey=key;st=j;renderState()}
+  catch(e){loading=0;$('now').textContent='Cannot reach the goggles. Check Wi-Fi and reload.'}
 }
 $('setclock').onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');
   send('clock',d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'_'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()))};
@@ -282,7 +322,8 @@ async function loadStats(){
   }catch(e){}
 }
 
-load();setInterval(()=>{if(view=='clips')load()},15000);setInterval(()=>{if(view=='goggles')loadState()},3000);
+load();setInterval(()=>{if(view=='clips')load()},15000);// every 3 s, or every half second just after a change
+setInterval(()=>{if(view=='goggles'&&Date.now()-lastPoll>=(Date.now()<fast||pending?500:3000))loadState()},250);
 </script>
 </body>
 </html>
