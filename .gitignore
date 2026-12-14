@@ -33,3 +33,7 @@ emu-out/
 /test/record/test_dvr_naming
 /test/record/test_record_control
 tools/.goggle_known_hosts
+
+# host test binaries
+test/lumen/test_lumen
+test/lumen/mdns_serve

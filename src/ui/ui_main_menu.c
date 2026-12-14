@@ -38,6 +38,7 @@
 #include "ui/page_storage.h"
 #include "ui/page_dvr_tools.h"
 #include "ui/page_spectrum.h"
+#include "ui/page_gh_update.h"
 #include "ui/page_version.h"
 #include "ui/page_wifi.h"
 #include "ui/ui_image_setting.h"
@@ -608,6 +609,7 @@ void main_menu_init(void) {
     main_menu_add_page(&pp_input, GROUP_GENERAL, LV_SYMBOL_KEYBOARD);
     main_menu_add_page(&pp_clock, GROUP_GENERAL, LV_SYMBOL_BELL);
     main_menu_add_page(&pp_version, GROUP_GENERAL, LV_SYMBOL_DOWNLOAD);
+    main_menu_add_page(&pp_gh_update, GROUP_GENERAL, LV_SYMBOL_DOWNLOAD);
 
     lv_obj_set_style_bg_color(lv_scr_act(), THEME_BACKDROP, 0);
     wallpaper_create();
