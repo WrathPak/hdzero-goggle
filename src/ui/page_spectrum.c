@@ -15,6 +15,7 @@
 #include "core/common.hh"
 #include "core/scan_core.h"
 #include "core/settings.h"
+#include "core/spectrum_web.h"
 #include "driver/rtc6715.h"
 #include "lang/language.h"
 #include "ui/page_common.h"
@@ -300,6 +301,7 @@ static void page_spectrum_enter(void) {
     sweeps = 0;
     update_summary();
 
+    spectrum_web_goggle_page(true); // the phone's sweep stands aside
     rtc6715.init(1, 0);
     scan_core_notify_analog_powered_on();
     if (sweep_timer == NULL)
@@ -315,6 +317,7 @@ static void page_spectrum_exit(void) {
     // to an analog source powers and tunes it again.
     rtc6715.init(0, 0);
     scan_core_notify_analog_powered_off();
+    spectrum_web_goggle_page(false);
 }
 
 static void page_spectrum_on_click(uint8_t key, int sel) {

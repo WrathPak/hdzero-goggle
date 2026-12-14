@@ -1,6 +1,7 @@
 #!/bin/sh
 # Lumen phone settings.
 #   GET                    current settings and today's stats (JSON)
+#   GET  ?spectrum         the live band sweep (JSON); asking keeps it running
 #   POST ?k=<key>&v=<val>  change one setting; the goggle app applies it
 #                          (src/core/web_ctl.c) and answers within a moment.
 # Keys and values are checked against strict patterns here, and the app
@@ -15,6 +16,18 @@ reply() {
 }
 
 case "$QUERY_STRING" in
+spectrum)
+    # The app sweeps while this file is fresh (src/core/spectrum_web.c).
+    [ -d "$CTL" ] || reply '{"state":"off"}'
+    : > "$CTL/spectrum_want"
+    if [ -s "$CTL/spectrum.json" ] &&
+        [ $(($(date +%s) - $($BB stat -c %Y "$CTL/spectrum.json"))) -lt 3 ]; then
+        printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n'
+        cat "$CTL/spectrum.json"
+        exit 0
+    fi
+    reply '{"state":"starting"}'
+    ;;
 "")
     # Tells the app someone is looking, so it keeps the state fresh.
     [ -d "$CTL" ] && : > "$CTL/want"

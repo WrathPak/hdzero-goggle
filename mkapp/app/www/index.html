@@ -90,6 +90,10 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .chgrid button.wait{background:var(--accent);animation:pulse .9s ease-in-out infinite alternate}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cardhead h3{margin:0;font-size:17px;font-weight:600}
+#specsvg{width:100%;height:150px;display:block;margin-top:14px}
+.specnote{font-size:13px;color:var(--dim);margin-top:8px}
+.clearch{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.clearch button{border:0;border-radius:999px;padding:7px 14px;background:rgba(48,209,88,.16);color:var(--green);font-weight:600;font-size:14px}
 
 /* controls */
 .sw{position:relative;flex:0 0 51px;height:31px;border:0;border-radius:999px;background:var(--control);transition:background .2s}
@@ -200,6 +204,14 @@ body.away section{opacity:.35;pointer-events:none}
       <div class="bands" id="bands"></div>
       <div class="chgrid" id="chgrid"></div>
     </div>
+    <div class="card" id="speccard" hidden>
+      <div class="cardhead"><h3>Spectrum</h3><button class="btn blue" id="specbtn">Scan</button></div>
+      <div id="specbody" hidden>
+        <svg id="specsvg" viewBox="0 0 330 130" preserveAspectRatio="none"></svg>
+        <div class="specnote" id="specnote">Starting…</div>
+        <div class="clearch" id="clearch"></div>
+      </div>
+    </div>
     <p class="hint">Tap a channel and the goggles switch to it.</p>
   </section>
 
@@ -266,7 +278,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastKey='
 /* ---------------- views */
 let view='live';
 document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{
-  view=b.dataset.v;document.querySelectorAll('.tabbar button').forEach(x=>x.classList.toggle('on',x==b));
+  view=b.dataset.v;if(view!='live'&&specOn)specStop();document.querySelectorAll('.tabbar button').forEach(x=>x.classList.toggle('on',x==b));
   for(const v of ['live','clips','stats','settings'])$('v-'+v).hidden=v!=view;scrollTo(0,0);refresh()});
 function refresh(){if(view=='clips')loadClips();else if(view=='stats')loadStats();else loadState()}
 
@@ -297,6 +309,40 @@ async function send(k,v){
   busy--;if(!ok&&pending&&pending.k==k){pending=null;if(st)renderLive()}
   lastKey='';fast=Date.now()+5000;loadState();return ok
 }
+/* ---------------- spectrum: the goggles sweep 5300-5950 MHz with the
+   analog receiver while this card polls (src/core/spectrum_web.c) */
+let specOn=false,specTimer=0;
+const RACE=[5658,5695,5732,5769,5806,5843,5880,5917];
+const SPEC_WHY={analog:'The analog receiver is showing your video. Switch the goggles to HDZero to scan.',
+  goggle_page:'The goggles\' own Spectrum page is open.',menu:'Close the goggles\' menu to scan: menu pages share the receiver.',
+  off:'Spectrum needs the goggles\' analog receiver.'};
+function specStop(){specOn=false;clearTimeout(specTimer);$('specbody').hidden=true;$('specbtn').textContent='Scan'}
+async function specPoll(){
+  if(!specOn)return;
+  let j=null;try{j=await (await fetch('cgi-bin/goggle?spectrum',{cache:'no-store'})).json()}catch(e){}
+  if(!specOn)return;
+  if(j&&j.level)drawSpec(j);
+  $('specnote').textContent=!j?'Cannot reach the goggles':j.state=='scanning'?(j.sweeps?'Live · a sweep every 3 s · any video transmitter shows':'First sweep… ('+Math.round(100*j.point/j.level.length)+'%)'):j.state=='starting'?'Starting…':SPEC_WHY[j.state]||j.state;
+  specTimer=setTimeout(specPoll,400)}
+function drawSpec(j){
+  const n=j.level.length,W=330,H=110,bw=W/n,mhz=i=>j.min+i*j.step,x=f=>(f-j.min)/j.step*bw+bw/2;
+  const col=v=>v>=60?'#ff375f':v>=30?'#ffd60a':'#30d158';
+  let g='';
+  for(let i=0;i<n;i++){const v=j.level[i],h=Math.max(2,v/100*(H-4)),pk=j.peak[i];
+    g+='<rect x="'+(i*bw+.4).toFixed(1)+'" y="'+(H-h).toFixed(1)+'" width="'+(bw-.8).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+col(v)+'" opacity="'+(j.point==i?1:.85)+'"/>';
+    if(pk>v)g+='<rect x="'+(i*bw+.4).toFixed(1)+'" y="'+(H-pk/100*(H-4)-1).toFixed(1)+'" width="'+(bw-.8).toFixed(1)+'" height="1.5" fill="#fff" opacity=".5"/>'}
+  RACE.forEach((f,k)=>{g+='<line x1="'+x(f)+'" x2="'+x(f)+'" y1="0" y2="'+H+'" stroke="rgba(255,255,255,.12)"/><text x="'+x(f)+'" y="'+(H+14)+'" fill="rgba(255,255,255,.6)" font-size="10" text-anchor="middle">R'+(k+1)+'</text>'});
+  [5300,5950].forEach(f=>{g+='<text x="'+(f==5300?0:W)+'" y="'+(H+14)+'" fill="rgba(255,255,255,.35)" font-size="9" text-anchor="'+(f==5300?'start':'end')+'">'+f+'</text>'});
+  $('specsvg').innerHTML=g;
+  // clearest race channels (busiest point within 15 MHz, as the goggles' page), after a full sweep
+  const cc=$('clearch');cc.replaceChildren();if(!j.sweeps)return;
+  const lv=RACE.map((f,k)=>({k,f,v:Math.max(...j.peak.filter((_,i)=>Math.abs(mhz(i)-f)<=15))})).sort((a,b)=>a.v-b.v).filter(c=>c.v<20).slice(0,3);
+  if(!lv.length){cc.append(el('span','specnote','Every race channel has a signal on it.'));return}
+  cc.append(el('span','specnote','Clearest:'));
+  for(const c of lv){const b=el('button','','R'+(c.k+1));b.onclick=()=>tune({k:'hdz',v:'0.'+(c.k+1),label:'R'+(c.k+1),f:c.f});cc.append(b)}
+}
+$('specbtn').onclick=()=>{if(specOn){specStop();return}specOn=true;$('specbody').hidden=false;$('specbtn').textContent='Stop';$('specnote').textContent='Starting…';specPoll()};
+
 function tune(c){pending={k:c.k,v:c.v,label:c.label,f:c.f,until:Date.now()+10000};renderLive();send(c.k,c.v)}
 
 function renderLive(){
@@ -316,6 +362,7 @@ function renderLive(){
   sb.onclick=async()=>{if(await send('snapshot',1))toast('Still saved to the SD card')};
 
   $('proto').hidden=!s.has_analog;
+  $('speccard').hidden=!s.has_analog;if(!s.has_analog&&specOn)specStop();
   document.querySelectorAll('#proto button').forEach(b=>{b.classList.toggle('on',b.dataset.p==proto);
     b.onclick=()=>{if(proto!=b.dataset.p){proto=b.dataset.p;const cur=bandOf(s);band=cur[0]==proto?cur[1]:proto=='analog'?'R':'Race';renderLive()}}});
   const names=proto=='analog'?ABANDS:HBANDS.map(x=>x[0]),cur=bandOf(s),bx=$('bands');bx.replaceChildren();
