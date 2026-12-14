@@ -72,4 +72,4 @@ Already on Lumen? Turn on Wi-Fi with internet (a phone hotspot works), open **Up
 
 ## Thanks
 
-Lumen is built on the open-source [HDZero goggle firmware](https://github.com/hd-zero/hdzero-goggle). Thanks to the HDZero team and everyone who has worked on it. MIT licensed, see [LICENSE](LICENSE).
+Lumen started from [Ripples' firmware](https://github.com/LVTY-AI/hdzero-goggle), which is built on the open-source [HDZero goggle firmware](https://github.com/hd-zero/hdzero-goggle). Big thanks to Ripples, and to the HDZero team and everyone who has worked on the goggle firmware. MIT licensed, see [LICENSE](LICENSE).
