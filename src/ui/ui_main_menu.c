@@ -46,7 +46,7 @@ progress_bar_t progress_bar;
 
 static lv_obj_t *menu;
 static lv_obj_t *root_page;
-static lv_obj_t *sidebar_section; // holds one entry per page, in page_packs order
+static lv_obj_t *sidebar_section; // section headers and one entry per page
 
 /**
  * To contain all menu pages.
@@ -55,6 +55,8 @@ static lv_obj_t *sidebar_section; // holds one entry per page, in page_packs ord
 #define PAGE_PACK_MAX_NUM 20
 
 static page_pack_t *page_packs[PAGE_PACK_MAX_NUM];
+static lv_obj_t *sidebar_entries[PAGE_PACK_MAX_NUM]; // entry per page_packs index
+static lv_obj_t *sidebar_scroll_target[PAGE_PACK_MAX_NUM]; // header for a group's first entry
 static size_t page_packs_count = 0;
 static page_pack_t *post_bootup_actions[PAGE_PACK_MAX_NUM];
 static size_t post_bootup_actions_count = 0;
@@ -232,12 +234,14 @@ void menu_nav(uint8_t key) {
         if (selected >= page_packs_count)
             selected -= page_packs_count;
     }
-    lv_obj_t *entry = lv_obj_get_child(sidebar_section, selected);
+    lv_obj_t *entry = sidebar_entries[selected];
     lv_event_send(entry, LV_EVENT_CLICKED, NULL);
-    // The sidebar holds more entries than fit the BoxPro screen; keep the
-    // selected entry visible (the sidebar is scrollable but nothing else
-    // scrolls it).
+    // The sidebar holds more entries than fit the screen; keep the selected
+    // entry visible (the sidebar is scrollable but nothing else scrolls it).
+    // The first entry of a group brings its section header into view too.
     lv_obj_scroll_to_view(entry, LV_ANIM_ON);
+    if (sidebar_scroll_target[selected])
+        lv_obj_scroll_to_view(sidebar_scroll_target[selected], LV_ANIM_ON);
 }
 
 static void menu_reinit(void) {
@@ -274,7 +278,52 @@ void main_menu_show(bool is_show) {
     }
 }
 
-static void main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_pack_t *pp) {
+// Sidebar groups, in display order. Each page shows under one heading with a
+// tile in its group's color.
+typedef struct {
+    const char *name;
+    uint32_t color;
+} menu_group_t;
+
+enum { GROUP_VIDEO, GROUP_DISPLAY, GROUP_RECORDING, GROUP_NETWORK, GROUP_POWER, GROUP_GENERAL };
+
+static const menu_group_t menu_groups[] = {
+    [GROUP_VIDEO] = {"Video link", 0x0A84FF},
+    [GROUP_DISPLAY] = {"Display", 0x5E5CE6},
+    [GROUP_RECORDING] = {"Recording", 0xFF375F},
+    [GROUP_NETWORK] = {"Network", 0x30D158},
+    [GROUP_POWER] = {"Power", 0xFF9F0A},
+    [GROUP_GENERAL] = {"General", 0x8E8E93},
+};
+
+static int page_group[PAGE_PACK_MAX_NUM];
+static const char *page_symbol[PAGE_PACK_MAX_NUM];
+
+static void main_menu_add_page(page_pack_t *pp, int group, const char *symbol) {
+    page_group[page_packs_count] = group;
+    page_symbol[page_packs_count] = symbol;
+    page_packs[page_packs_count++] = pp;
+}
+
+static void main_menu_create_header(lv_obj_t *section, const char *name) {
+    lv_obj_t *label = lv_label_create(section);
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%s", _lang(name));
+    for (char *c = buf; *c; c++)
+        if (*c >= 'a' && *c <= 'z')
+            *c -= 'a' - 'A';
+    lv_label_set_text(label, buf);
+    lv_obj_set_style_text_font(label, THEME_FONT_SECTION, 0);
+    lv_obj_set_style_text_color(label, THEME_WHITE, 0);
+    lv_obj_set_style_text_opa(label, THEME_TEXT_TERTIARY, 0);
+    lv_obj_set_style_text_letter_space(label, 1, 0);
+    lv_obj_set_style_pad_left(label, 16, 0);
+    lv_obj_set_style_pad_top(label, THEME_TITLE_GAP, 0);
+    lv_obj_set_style_pad_bottom(label, 4, 0);
+}
+
+static lv_obj_t *main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_pack_t *pp,
+                                        uint32_t tile_color, const char *symbol) {
     LOGD("creating main menu entry %s", pp->name);
 
     pp->page = pp->create(menu, &pp->p_arr);
@@ -290,6 +339,21 @@ static void main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_pack_
     lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(cont, THEME_WHITE, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_PRESSED);
+    lv_obj_set_style_pad_column(cont, 12, 0);
+
+    // Colored icon tile.
+    lv_obj_t *tile = lv_obj_create(cont);
+    lv_obj_remove_style_all(tile);
+    lv_obj_set_size(tile, THEME_TILE, THEME_TILE);
+    lv_obj_set_style_radius(tile, THEME_TILE_RADIUS, 0);
+    lv_obj_set_style_bg_color(tile, lv_color_hex(tile_color), 0);
+    lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(tile, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *glyph = lv_label_create(tile);
+    lv_label_set_text(glyph, symbol);
+    lv_obj_set_style_text_font(glyph, THEME_TILE > 30 ? &lv_font_montserrat_20 : &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(glyph, THEME_WHITE, 0);
+    lv_obj_center(glyph);
 
     pp->label = lv_label_create(cont);
     lv_label_set_text(pp->label, _lang(pp->name));
@@ -311,6 +375,7 @@ static void main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_pack_
         pp->on_created();
     }
     LOGD("Done");
+    return cont;
 }
 
 static int post_bootup_actions_cmp(const void *lhs, const void *rhs) {
@@ -330,30 +395,30 @@ static int post_bootup_actions_cmp(const void *lhs, const void *rhs) {
 
 void main_menu_init(void) {
     // Initialize All Pages
-    page_packs[page_packs_count++] = &pp_scannow;
-    page_packs[page_packs_count++] = &pp_source;
-    page_packs[page_packs_count++] = &pp_imagesettings;
-    page_packs[page_packs_count++] = &pp_osd;
-    page_packs[page_packs_count++] = &pp_power;
-    page_packs[page_packs_count++] = &pp_fans;
-    page_packs[page_packs_count++] = &pp_record;
-    page_packs[page_packs_count++] = &pp_audio;
-    page_packs[page_packs_count++] = &pp_autoscan;
-    if (g_setting.has_all_features) {
-        page_packs[page_packs_count++] = &pp_elrs;
-        page_packs[page_packs_count++] = &pp_wifi;
-    }
-    page_packs[page_packs_count++] = &pp_headtracker;
-    page_packs[page_packs_count++] = &pp_playback;
-    page_packs[page_packs_count++] = &pp_storage;
-    page_packs[page_packs_count++] = &pp_version;
-    page_packs[page_packs_count++] = &pp_focus_chart;
-    page_packs[page_packs_count++] = &pp_clock;
-    page_packs[page_packs_count++] = &pp_input;
+    main_menu_add_page(&pp_scannow, GROUP_VIDEO, LV_SYMBOL_REFRESH);
+    main_menu_add_page(&pp_source, GROUP_VIDEO, LV_SYMBOL_SHUFFLE);
+    main_menu_add_page(&pp_autoscan, GROUP_VIDEO, LV_SYMBOL_NEXT);
 #if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
-    page_packs[page_packs_count++] = &pp_analog_rssi;
+    main_menu_add_page(&pp_analog_rssi, GROUP_VIDEO, LV_SYMBOL_BARS);
 #endif
-    page_packs[page_packs_count++] = &pp_sleep;
+    main_menu_add_page(&pp_imagesettings, GROUP_DISPLAY, LV_SYMBOL_TINT);
+    main_menu_add_page(&pp_osd, GROUP_DISPLAY, LV_SYMBOL_EYE_OPEN);
+    main_menu_add_page(&pp_focus_chart, GROUP_DISPLAY, LV_SYMBOL_IMAGE);
+    main_menu_add_page(&pp_headtracker, GROUP_DISPLAY, LV_SYMBOL_GPS);
+    main_menu_add_page(&pp_record, GROUP_RECORDING, LV_SYMBOL_VIDEO);
+    main_menu_add_page(&pp_playback, GROUP_RECORDING, LV_SYMBOL_PLAY);
+    main_menu_add_page(&pp_storage, GROUP_RECORDING, LV_SYMBOL_SD_CARD);
+    main_menu_add_page(&pp_audio, GROUP_RECORDING, LV_SYMBOL_VOLUME_MAX);
+    if (g_setting.has_all_features) {
+        main_menu_add_page(&pp_elrs, GROUP_NETWORK, LV_SYMBOL_BLUETOOTH);
+        main_menu_add_page(&pp_wifi, GROUP_NETWORK, LV_SYMBOL_WIFI);
+    }
+    main_menu_add_page(&pp_power, GROUP_POWER, LV_SYMBOL_CHARGE);
+    main_menu_add_page(&pp_fans, GROUP_POWER, LV_SYMBOL_LOOP);
+    main_menu_add_page(&pp_sleep, GROUP_POWER, LV_SYMBOL_EYE_CLOSE);
+    main_menu_add_page(&pp_input, GROUP_GENERAL, LV_SYMBOL_KEYBOARD);
+    main_menu_add_page(&pp_clock, GROUP_GENERAL, LV_SYMBOL_BELL);
+    main_menu_add_page(&pp_version, GROUP_GENERAL, LV_SYMBOL_DOWNLOAD);
 
     lv_obj_set_style_bg_color(lv_scr_act(), THEME_BACKDROP, 0);
 
@@ -385,8 +450,19 @@ void main_menu_init(void) {
     lv_obj_t *section = lv_menu_section_create(root_page);
     sidebar_section = section;
 
+    int last_group = -1;
     for (uint32_t i = 0; i < page_packs_count; i++) {
-        main_menu_create_entry(menu, section, page_packs[i]);
+        const int group = page_group[i];
+        lv_obj_t *header = NULL;
+        if (group != last_group) {
+            main_menu_create_header(section, menu_groups[group].name);
+            header = lv_obj_get_child(section, -1);
+            last_group = group;
+        }
+        sidebar_entries[i] = main_menu_create_entry(menu, section, page_packs[i],
+                                                    menu_groups[group].color, page_symbol[i]);
+        // Scan Now sits right under the title; leave the list at its top there.
+        sidebar_scroll_target[i] = (i == 0) ? NULL : header;
         if (page_packs[i]->post_bootup_run_priority > 0 && page_packs[i]->post_bootup_run_function != NULL) {
             post_bootup_actions[post_bootup_actions_count++] = page_packs[i];
         }
@@ -430,7 +506,7 @@ void main_menu_init(void) {
     lv_obj_set_style_pad_all(sidebar, 0, 0);
     lv_obj_set_scrollbar_mode(sidebar, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_scrollbar_mode(lv_menu_get_cur_sidebar_page(menu), LV_SCROLLBAR_MODE_OFF);
-    lv_event_send(lv_obj_get_child(sidebar_section, 0), LV_EVENT_CLICKED, NULL);
+    lv_event_send(sidebar_entries[0], LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(section, LV_OBJ_FLAG_SCROLLABLE);
 
     progress_bar.bar = lv_bar_create(lv_scr_act());
