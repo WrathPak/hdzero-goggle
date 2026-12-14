@@ -14,6 +14,7 @@
 #include "core/battery_eta.h"
 #include "core/version_cmp.h"
 #include "core/recent_channels.h"
+#include "core/image_presets.h"
 #include <time.h>
 
 #include <arpa/inet.h>
@@ -259,6 +260,21 @@ static void test_flights(void) {
     CHECK(signal_score(0xFF) == 0);
 }
 
+// Image presets: offsets from the model's defaults, kept in range.
+static void test_image_presets(void) {
+    uint8_t b, s, c;
+    image_preset_values(0, 39, 47, 30, &b, &s, &c);
+    CHECK(b == 39 && s == 47 && c == 30); // Normal is the default
+    image_preset_values(1, 39, 47, 30, &b, &s, &c);
+    CHECK(b == 33 && s == 47 && c == 36); // Box Pro saturation already at the top
+    image_preset_values(1, 39, 28, 25, &b, &s, &c);
+    CHECK(b == 33 && s == 34 && c == 31);
+    image_preset_values(3, 70, 2, 2, &b, &s, &c);
+    CHECK(b == 78 && s == 0 && c == 0); // clamped both ways
+    image_preset_values(9, 39, 28, 25, &b, &s, &c);
+    CHECK(b == 39 && s == 28 && c == 25); // unknown preset: Normal
+}
+
 // Recent channels: newest first, no repeats, five at most.
 static void test_recent_channels(void) {
     recent_channel_t c;
@@ -373,6 +389,7 @@ int main(void) {
     test_battery_eta();
     test_version_cmp();
     test_recent_channels();
+    test_image_presets();
     test_flights();
     test_spectrum();
     test_mdns();

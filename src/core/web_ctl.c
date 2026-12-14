@@ -24,6 +24,7 @@
 #include "core/battery_eta.h"
 #include "core/flight_log.h"
 #include "core/gh_update.h"
+#include "core/image_presets.h"
 #include "core/recent_channels.h"
 #include "core/osd.h"
 #include "core/scan_core.h"
@@ -165,6 +166,25 @@ static int apply_locked(const char *key, const char *value, const char **msg) {
         char ini_key[32];
         snprintf(ini_key, sizeof(ini_key), "%s%s", kind == SETTING_IMAGE_SOURCE_HDZERO ? "hdzero_" : "analog_", field);
         ini_putl("image", ini_key, v, SETTING_INI);
+        image_settings_apply(kind);
+    } else if (!strcmp(key, "image.preset")) {
+        // Normal, Sunny, Overcast, Dusk for the picture now showing
+        if (!parse_int(value, 0, IMAGE_PRESET_COUNT - 1, &v))
+            return -1;
+        setting_image_source_t const kind = image_kind();
+        setting_image_video_t *video = settings_image_video(kind);
+        const setting_image_video_t *def =
+            kind == SETTING_IMAGE_SOURCE_HDZERO ? &g_setting_defaults.image.hdzero : &g_setting_defaults.image.analog;
+        image_preset_values(v, def->brightness, def->saturation, def->contrast,
+                            &video->brightness, &video->saturation, &video->contrast);
+        const char *const pre = kind == SETTING_IMAGE_SOURCE_HDZERO ? "hdzero_" : "analog_";
+        char ini_key[32];
+        snprintf(ini_key, sizeof(ini_key), "%sbrightness", pre);
+        ini_putl("image", ini_key, video->brightness, SETTING_INI);
+        snprintf(ini_key, sizeof(ini_key), "%ssaturation", pre);
+        ini_putl("image", ini_key, video->saturation, SETTING_INI);
+        snprintf(ini_key, sizeof(ini_key), "%scontrast", pre);
+        ini_putl("image", ini_key, video->contrast, SETTING_INI);
         image_settings_apply(kind);
     } else if (!strcmp(key, "image.auto_off")) {
         if (!parse_int(value, 0, 4, &v))

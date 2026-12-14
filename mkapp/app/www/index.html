@@ -416,6 +416,7 @@ function renderSettings(){
   if(Date.now()<hold)return;
   $('s-image').replaceChildren(
     slider('Display brightness','image.oled',0,12,im.oled),
+    item('Light',seg([['Normal',0],['Sunny',1],['Overcast',2],['Dusk',3]],-1,v=>send('image.preset',v))),
     slider('Video brightness','image.brightness',0,78,im.brightness),
     slider('Saturation','image.saturation',0,47,im.saturation),
     slider('Contrast','image.contrast',0,47,im.contrast),
