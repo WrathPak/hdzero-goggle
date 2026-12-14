@@ -69,7 +69,7 @@ static void update_note(void) {
     if (!g_setting.record.web)
         snprintf(web, sizeof(web), "Phone download is off.");
     else if (addr)
-        snprintf(web, sizeof(web), "Phone download: open  http://%s  on a phone on the same Wi-Fi.", addr);
+        snprintf(web, sizeof(web), "Phone download: open  http://lumen.local  (or http://%s) on a phone on the same Wi-Fi.", addr);
     else
         snprintf(web, sizeof(web), "Phone download: turn on Wi-Fi to get clips on your phone.");
 

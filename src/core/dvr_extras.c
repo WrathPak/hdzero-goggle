@@ -25,6 +25,7 @@
 #include <lvgl/src/extra/libs/png/lodepng.h>
 
 #include "core/dvr.h"
+#include "core/mdns.h"
 #include "core/settings.h"
 #include "platform/paths.h"
 #include "record/logo_file.h"
@@ -158,8 +159,9 @@ void dvr_extras_init(void) {
 /* ------------------------------------------------------------- SD card */
 
 static int record_kbps(void) {
-    // Matches dvr_update_record_conf for the common HDZero 720p60 case, plus audio.
-    int kbps = 34000;
+    // Matches dvr_update_record_conf for the common HDZero 720p60 case (H.265 at
+    // 24 Mbps; 1080p and 540p90 use H.264 at 34 Mbps), plus audio.
+    int kbps = 24000;
     switch (g_setting.record.bitrate_scale) {
     case SETTING_RECORD_BITRATE_SCALE_HALF: kbps /= 2; break;
     case SETTING_RECORD_BITRATE_SCALE_QUARTER: kbps /= 4; break;
@@ -267,4 +269,8 @@ void dvr_web_apply(void) {
     bool const on = g_setting.wifi.enable && g_setting.record.web;
     snprintf(cmd, sizeof(cmd), "sh %s/script/web_dvr.sh %s", path_app(), on ? "start" : "stop");
     system_exec(cmd);
+    if (on)
+        mdns_start("wlan0", MDNS_HOST, 5353);
+    else
+        mdns_stop();
 }

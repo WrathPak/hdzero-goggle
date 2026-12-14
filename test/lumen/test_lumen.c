@@ -7,6 +7,9 @@
 
 #include "record/logo_file.h"
 #include "core/wifi_extra.h"
+#include "core/mdns.h"
+
+#include <arpa/inet.h>
 
 static int failures = 0;
 #define CHECK(c)                                                          \
@@ -126,7 +129,61 @@ static void test_wifi(void) {
     CHECK(strstr(out, "short") == NULL && strstr(out, "1234\"") == NULL);
 }
 
+static size_t make_query(uint8_t *q, uint16_t id, const char *labels, uint16_t type, uint16_t cls) {
+    // labels like "\x05Lumen\x05local"
+    uint8_t *p = q;
+    *p++ = id >> 8, *p++ = id & 0xFF;
+    *p++ = 0, *p++ = 0;    // standard query
+    *p++ = 0, *p++ = 1;    // one question
+    memset(p, 0, 6), p += 6;
+    size_t const l = strlen(labels) + 1;
+    memcpy(p, labels, l), p += l;
+    *p++ = type >> 8, *p++ = type & 0xFF;
+    *p++ = cls >> 8, *p++ = cls & 0xFF;
+    return (size_t)(p - q);
+}
+
+static void test_mdns(void) {
+    uint8_t q[128], r[512];
+    uint32_t const ip = htonl(0xC0A80428); // 192.168.4.40
+
+    // Multicast query, mixed case, QU bit set: answered to the group, ID 0, no question.
+    size_t n = make_query(q, 0x1234, "\x05LuMeN\x05local", 1, 0x8001);
+    size_t len = mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r));
+    CHECK(len == 12 + 13 + 10 + 4);
+    CHECK(r[0] == 0 && r[1] == 0 && r[2] == 0x84 && r[5] == 0 && r[7] == 1);
+    CHECK(memcmp(r + 12, "\x05lumen\x05local\x00", 13) == 0);
+    CHECK(r[25] == 0 && r[26] == 1 && r[27] == 0x80 && r[28] == 1); // A, cache-flush IN
+    CHECK(memcmp(r + len - 4, &ip, 4) == 0);
+
+    // One-shot (legacy) query: echoes the ID and the question.
+    len = mdns_build_reply(q, n, MDNS_HOST, ip, 1, r, sizeof(r));
+    CHECK(len == 12 + 17 + 13 + 10 + 4);
+    CHECK(r[0] == 0x12 && r[1] == 0x34 && r[5] == 1 && r[7] == 1);
+
+    // ANY is answered; AAAA, other names, and responses are not.
+    n = make_query(q, 1, "\x05lumen\x05local", 255, 1);
+    CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) > 0);
+    n = make_query(q, 1, "\x05lumen\x05local", 28, 1);
+    CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
+    n = make_query(q, 1, "\x06lumens\x05local", 1, 1);
+    CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
+    n = make_query(q, 1, "\x05lumen\x05local", 1, 1);
+    q[2] = 0x84;
+    CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
+
+    // Malformed input never reads past the packet.
+    n = make_query(q, 1, "\x05lumen\x05local", 1, 1);
+    for (size_t cut = 0; cut < n; cut++)
+        CHECK(mdns_build_reply(q, cut, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
+    q[12] = 0xC0, q[13] = 12; // a name pointing at itself
+    CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
+    q[12] = 0x3F;             // label longer than the packet
+    CHECK(mdns_build_reply(q, n, MDNS_HOST, ip, 0, r, sizeof(r)) == 0);
+}
+
 int main(void) {
+    test_mdns();
     test_fit();
     test_scale();
     test_position();

@@ -4,14 +4,18 @@ CFLAGS ?= -std=gnu11 -Wall -Wextra -Wno-unused-parameter
 
 .PHONY: all run clean
 
-all: test_lumen
+all: test_lumen mdns_serve
 
-test_lumen: test_lumen.c ../../src/record/logo_file.h ../../src/core/wifi_extra.c ../../src/core/wifi_extra.h
-	$(CC) $(CFLAGS) -DWIFI_EXTRA_NO_PATHS -I../../src test_lumen.c ../../src/core/wifi_extra.c -o $@
+test_lumen: test_lumen.c ../../src/record/logo_file.h ../../src/core/wifi_extra.c ../../src/core/wifi_extra.h ../../src/core/mdns.c ../../src/core/mdns.h
+	$(CC) $(CFLAGS) -DWIFI_EXTRA_NO_PATHS -DMDNS_NO_THREAD -I../../src test_lumen.c ../../src/core/wifi_extra.c ../../src/core/mdns.c -o $@
+
+mdns_serve: mdns_serve.c ../../src/core/mdns.c ../../src/core/mdns.h
+	$(CC) $(CFLAGS) -I../../src mdns_serve.c ../../src/core/mdns.c -pthread -o $@
 
 run: all
 	./test_lumen
 	sh ./test_clips.sh
+	python3 ./test_mdns_live.py
 
 clean:
-	rm -f test_lumen lumen_logo_test.bin
+	rm -f test_lumen mdns_serve lumen_logo_test.bin
