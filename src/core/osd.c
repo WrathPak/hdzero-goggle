@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <log/log.h>
@@ -324,6 +325,38 @@ void osd_clock_show(bool bShow) {
 
     osd_clock_date_show(bShow);
     osd_clock_time_show(bShow);
+}
+
+// Flight timer: how long the current recording has run, m:ss. Hidden when
+// not recording, except in the element editor so it can be placed. Uses the
+// monotonic clock so a clock sync mid-flight can't make it jump.
+static void osd_flight_timer_show(bool bShow, bool preview) {
+    static bool was_recording = false;
+    static struct timespec started;
+    lv_obj_t *label = g_osd_hdzero.flight_timer[is_fhd];
+    if (!label)
+        return;
+
+    if (dvr_is_recording && !was_recording)
+        clock_gettime(CLOCK_MONOTONIC, &started);
+    was_recording = dvr_is_recording;
+
+    if (!g_setting.osd.element[OSD_GOGGLE_FLIGHT_TIMER].show || (!preview && (!bShow || !dvr_is_recording))) {
+        lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+
+    long secs = 0;
+    if (dvr_is_recording) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        secs = (long)(now.tv_sec - started.tv_sec);
+    }
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%ld:%02ld", secs / 60, secs % 60);
+    if (strcmp(lv_label_get_text(label), buf) != 0)
+        lv_label_set_text(label, buf);
+    lv_obj_clear_flag(label, LV_OBJ_FLAG_HIDDEN);
 }
 
 void osd_topfan_show(bool bShow) {
@@ -913,6 +946,7 @@ void osd_hdzero_update(void) {
 
         // show actual date/time/format, to make it easier to position
         osd_clock_show(true);
+        osd_flight_timer_show(true, true);
 
         // some elements might not be visible, set dummy sources to show them
         osd_elements_set_dummy_sources();
@@ -939,6 +973,7 @@ void osd_hdzero_update(void) {
     osd_topfan_show(g_setting.osd.is_visible);
     osd_battery_voltage_show(g_setting.osd.is_visible);
     osd_clock_show(g_setting.osd.is_visible);
+    osd_flight_timer_show(g_setting.osd.is_visible, false);
 
     // Throttled because it only decides show/hide; the GIF animates on its own
     // timer now rather than being restarted from here.
@@ -1093,6 +1128,10 @@ static void embedded_osd_init(uint8_t fhd) {
 
     osd_object_create_label(fhd, &g_osd_hdzero.channel[fhd], "CH:-- ", &g_setting.osd.element[OSD_GOGGLE_CHANNEL].position, so);
     lv_obj_set_style_bg_color(g_osd_hdzero.channel[fhd], lv_color_hex(0x010101), LV_PART_MAIN);
+
+    osd_object_create_label(fhd, &g_osd_hdzero.flight_timer[fhd], "0:00", &g_setting.osd.element[OSD_GOGGLE_FLIGHT_TIMER].position, so);
+    lv_obj_set_style_bg_color(g_osd_hdzero.flight_timer[fhd], lv_color_hex(0x010101), LV_PART_MAIN);
+    lv_obj_add_flag(g_osd_hdzero.flight_timer[fhd], LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_radius(g_osd_hdzero.channel[fhd], 50, 0);
     channel_osd_mode = 0;
 
@@ -1145,6 +1184,7 @@ void osd_update_element_positions() {
     osd_object_set_pos(is_fhd, g_osd_hdzero.clock[is_fhd][OSD_CLOCK_FORMAT], &position);
 
     osd_object_set_pos(is_fhd, g_osd_hdzero.channel[is_fhd], &g_setting.osd.element[OSD_GOGGLE_CHANNEL].position);
+    osd_object_set_pos(is_fhd, g_osd_hdzero.flight_timer[is_fhd], &g_setting.osd.element[OSD_GOGGLE_FLIGHT_TIMER].position);
     osd_object_set_pos(is_fhd, g_osd_hdzero.ant0[is_fhd], &g_setting.osd.element[OSD_GOGGLE_ANT0].position);
     osd_object_set_pos(is_fhd, g_osd_hdzero.ant1[is_fhd], &g_setting.osd.element[OSD_GOGGLE_ANT1].position);
     osd_object_set_pos(is_fhd, g_osd_hdzero.ant2[is_fhd], &g_setting.osd.element[OSD_GOGGLE_ANT2].position);

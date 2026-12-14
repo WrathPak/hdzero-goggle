@@ -51,6 +51,7 @@ typedef struct {
     lv_obj_t *ant3[2];
     lv_obj_t *osd_tempe[2][3]; // top,left,bot
     lv_obj_t *clock[2][OSD_CLOCK_TOTAL];
+    lv_obj_t *flight_timer[2];
 } osd_hdzero_t;
 
 typedef struct

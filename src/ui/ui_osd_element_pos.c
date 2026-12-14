@@ -129,6 +129,7 @@ static osd_element_t osd_element_list[OSD_GOGGLE_NUM] = {
     {"Temperature Top", "goggle_temp_top"},
     {"Temperature Left", "goggle_temp_left"},
     {"Temperature Right", "goggle_temp_right"},
+    {"Flight Timer", "flight_timer"},
 };
 
 // string used for the dropdown menu
@@ -166,6 +167,11 @@ static setting_osd_goggle_element_t *get_osd_element_setting_entry(int element_i
     return &g_setting.osd.element[element_idx];
 }
 
+// dropdown row -> element; the rows are the usual elements for this goggle
+// followed by the ones Lumen adds
+static int dropdown_elements[OSD_GOGGLE_NUM];
+static int dropdown_count = 0;
+
 // creates the string used for the dropdown menu
 static void fill_osd_elements_str() {
 #if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
@@ -178,16 +184,22 @@ static void fill_osd_elements_str() {
         max_element = OSD_GOGGLE_TEMP_RIGHT;
     }
 
+    dropdown_count = 0;
+    for (int idx = 0; idx <= max_element; idx++)
+        dropdown_elements[dropdown_count++] = idx;
+    dropdown_elements[dropdown_count++] = OSD_GOGGLE_FLIGHT_TIMER;
+
     osd_elements_str[0] = '\0';
-    for (int idx = 0; idx < max_element; idx++) {
-        strcat(osd_elements_str, _lang(osd_element_list[idx].name));
-        strcat(osd_elements_str, "\n");
+    for (int i = 0; i < dropdown_count; i++) {
+        if (i)
+            strcat(osd_elements_str, "\n");
+        strcat(osd_elements_str, _lang(osd_element_list[dropdown_elements[i]].name));
     }
-    strcat(osd_elements_str, _lang(osd_element_list[max_element].name));
 }
 
 static setting_osd_goggle_element_t *get_selected_osd_element_setting_entry() {
-    int element_idx = lv_dropdown_get_selected(dropdown_osd_element);
+    uint16_t const row = lv_dropdown_get_selected(dropdown_osd_element);
+    int element_idx = row < dropdown_count ? dropdown_elements[row] : 0;
     return get_osd_element_setting_entry(element_idx);
 }
 
