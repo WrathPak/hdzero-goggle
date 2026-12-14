@@ -15,6 +15,7 @@
 #include "core/version_cmp.h"
 #include "core/recent_channels.h"
 #include "core/quad_profile.h"
+#include "core/spotter.h"
 #include "core/image_presets.h"
 #include <time.h>
 
@@ -291,6 +292,24 @@ static void test_image_presets(void) {
     CHECK(b == 39 && s == 28 && c == 25); // unknown preset: Normal
 }
 
+// Spotter view: frames rebuilt from the recorder's ring chunks.
+static void test_spotter(void) {
+    uint8_t buf[8];
+    spot_asm_t a = {.buf = buf, .size = sizeof(buf)};
+    CHECK(spot_asm_add(&a, SPOT_BEG_END, 4, 10, (const uint8_t *)"ab", 2) && a.len == 2 && a.type == 4 && a.ms == 10);
+    CHECK(!spot_asm_add(&a, SPOT_BEGIN, 1, 20, (const uint8_t *)"cd", 2));
+    CHECK(!spot_asm_add(&a, SPOT_MIDDLE, 1, 20, (const uint8_t *)"ef", 2));
+    CHECK(spot_asm_add(&a, SPOT_END, 1, 20, (const uint8_t *)"g", 1) && a.len == 5 && !memcmp(buf, "cdefg", 5) && a.type == 1);
+    CHECK(!spot_asm_add(&a, SPOT_MIDDLE, 2, 30, (const uint8_t *)"x", 1)); // start missed
+    CHECK(!spot_asm_add(&a, SPOT_END, 2, 30, (const uint8_t *)"y", 1));
+    CHECK(!spot_asm_add(&a, SPOT_BEGIN, 2, 40, (const uint8_t *)"12345", 5));
+    CHECK(!spot_asm_add(&a, SPOT_END, 2, 40, (const uint8_t *)"6789", 4)); // too big: dropped
+    CHECK(spot_asm_add(&a, SPOT_BEG_END, 2, 50, (const uint8_t *)"ok", 2) && a.len == 2);
+    uint8_t h[9];
+    spot_frame_header(h, 0x01020304, 0x0A0B0C0D, 1);
+    CHECK(h[0] == 1 && h[3] == 4 && h[4] == 0x0A && h[7] == 0x0D && h[8] == 1);
+}
+
 // Quad profiles: one ini line each.
 static void test_quad_profiles(void) {
     char name[QUAD_NAME_LEN];
@@ -435,6 +454,7 @@ int main(void) {
     test_version_cmp();
     test_recent_channels();
     test_quad_profiles();
+    test_spotter();
     test_image_presets();
     test_flights();
     test_spectrum();

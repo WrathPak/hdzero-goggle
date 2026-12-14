@@ -23,6 +23,7 @@ SDL_mutex *global_sdl_mutex;
 #include "bmi270/accel_gyro.h"
 #include "core/app_state.h"
 #include "core/dvr_extras.h"
+#include "core/spotter.h"
 #include "core/spectrum_web.h"
 #include "core/web_ctl.h"
 #include "core/dvr.h"
@@ -299,6 +300,7 @@ int main(int argc, char *argv[]) {
     dvr_extras_init();
     web_ctl_start();
     spectrum_web_start();
+    spotter_start();
     lv_timer_handler();
 
     // 5. Prepare Display

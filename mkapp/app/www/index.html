@@ -96,6 +96,7 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .osdbox b.off{background:rgba(120,120,128,.45);color:rgba(255,255,255,.6);text-decoration:line-through}
 .osdbox b.drag{outline:2px solid #fff;z-index:2}
 .hint{font-size:13px;color:var(--dim);margin:0 4px 18px}
+#spotvid{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;display:block;margin-top:12px}
 .quads{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .quads span{font-size:13px;color:var(--dim);margin-right:2px}
 .quads button{border:0;border-radius:999px;padding:7px 14px;background:var(--control);font-weight:600;font-size:14px;-webkit-user-select:none;user-select:none}
@@ -227,6 +228,13 @@ body.away section{opacity:.35;pointer-events:none}
       <div class="chgrid" id="chgrid"></div>
       <div class="recent" id="recent" hidden></div>
     </div>
+    <div class="card" id="spotcard">
+      <div class="cardhead"><h3>Spotter view</h3><button class="btn blue" id="spotbtn">Watch</button></div>
+      <div id="spotbody" hidden>
+        <video id="spotvid" muted playsinline autoplay disableremoteplayback></video>
+        <div class="specnote" id="spotnote">Connecting…</div>
+      </div>
+    </div>
     <div class="card" id="speccard" hidden>
       <div class="cardhead"><h3>Spectrum</h3><button class="btn blue" id="specbtn">Scan</button></div>
       <div id="specbody" hidden>
@@ -298,12 +306,12 @@ function conn(ok){
   $('offline').hidden=!away;document.body.classList.toggle('away',away);
   if(was&&ok&&view!='live'&&view!='settings')setTimeout(refresh,0)}
 // Back from the background (e.g. reopening the home-screen app): update now.
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastKey='';refresh()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)spotStop();else{lastKey='';refresh()}});
 
 /* ---------------- views */
 let view='live';
 document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>{
-  view=b.dataset.v;if(view!='live'&&specOn)specStop();document.querySelectorAll('.tabbar button').forEach(x=>x.classList.toggle('on',x==b));
+  view=b.dataset.v;if(view!='live'&&specOn)specStop();if(view!='live')spotStop();document.querySelectorAll('.tabbar button').forEach(x=>x.classList.toggle('on',x==b));
   for(const v of ['live','clips','stats','settings'])$('v-'+v).hidden=v!=view;scrollTo(0,0);refresh()});
 function refresh(){if(view=='clips')loadClips();else if(view=='stats')loadStats();else loadState()}
 
@@ -341,6 +349,79 @@ const RACE=[5658,5695,5732,5769,5806,5843,5880,5917];
 const SPEC_WHY={analog:'The analog receiver is showing your video. Switch the goggles to HDZero to scan.',
   goggle_page:'The goggles\' own Spectrum page is open.',menu:'Close the goggles\' menu to scan: menu pages share the receiver.',
   off:'Spectrum needs the goggles\' analog receiver.'};
+/* ---------------- spotter view
+   The goggles send H.264 frames on port 8081 (src/core/spotter.c):
+   u32 length, u32 ms, u8 type (1 I, 2 P, 4 SPS/PPS), then the frame.
+   They're packed into fragmented MP4 here for the browser's player. */
+const MSE=window.ManagedMediaSource||window.MediaSource;
+const SPOT_URL=location.port&&location.port!='80'?'/live':'http://'+location.hostname+':8081/live';
+const U8=a=>new Uint8Array(a),Z=n=>new Uint8Array(n);
+const cat=(...a)=>{let n=0;for(const x of a)n+=x.length;const o=Z(n);let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const be32=n=>U8([n>>>24&255,n>>>16&255,n>>>8&255,n&255]),be16=n=>U8([n>>8&255,n&255]);
+const str=s=>U8([...s].map(c=>c.charCodeAt(0)));
+const box=(t,...p)=>{const b=cat(...p);return cat(be32(b.length+8),str(t),b)};
+const fbox=(t,v,f,...p)=>box(t,U8([v,f>>16&255,f>>8&255,f&255]),...p);
+const MATRIX=cat(be32(0x10000),Z(12),be32(0x10000),Z(12),be32(0x40000000));
+function nals(b){const out=[];let i=0,s=-1;const n=b.length;
+  while(i+2<n){if(b[i]==0&&b[i+1]==0&&b[i+2]==1){if(s>=0){let e=i;if(b[e-1]==0)e--;out.push(b.subarray(s,e))}i+=3;s=i}else i++}
+  if(s>=0)out.push(b.subarray(s));return out}
+function mp4Init(sps,pps,w,h){
+  const avcC=box('avcC',U8([1,sps[1],sps[2],sps[3],0xff,0xe1]),be16(sps.length),sps,U8([1]),be16(pps.length),pps);
+  const avc1=box('avc1',Z(6),be16(1),Z(16),be16(w),be16(h),be32(0x480000),be32(0x480000),Z(4),be16(1),Z(32),be16(0x18),be16(0xffff),avcC);
+  const stbl=box('stbl',fbox('stsd',0,0,be32(1),avc1),fbox('stts',0,0,be32(0)),fbox('stsc',0,0,be32(0)),fbox('stsz',0,0,be32(0),be32(0)),fbox('stco',0,0,be32(0)));
+  const minf=box('minf',fbox('vmhd',0,1,Z(8)),box('dinf',fbox('dref',0,0,be32(1),fbox('url ',0,1))),stbl);
+  const mdia=box('mdia',fbox('mdhd',0,0,Z(8),be32(90000),be32(0),be16(0x55c4),Z(2)),fbox('hdlr',0,0,Z(4),str('vide'),Z(12),str('Lumen\0')),minf);
+  const trak=box('trak',fbox('tkhd',0,3,Z(8),be32(1),Z(4),be32(0),Z(8),Z(4),Z(4),MATRIX,be32(w<<16),be32(h<<16)),mdia);
+  const moov=box('moov',fbox('mvhd',0,0,Z(8),be32(1000),be32(0),be32(0x10000),be16(0x100),Z(10),MATRIX,Z(24),be32(2)),trak,
+    box('mvex',fbox('trex',0,0,be32(1),be32(1),be32(0),be32(0),be32(0))));
+  return cat(box('ftyp',str('isom'),be32(0x200),str('isom'),str('iso6'),str('avc1'),str('mp41')),moov)}
+function mp4Frag(seq,dts,dur,key,data){
+  const mfhd=fbox('mfhd',0,0,be32(seq)),tfhd=fbox('tfhd',0,0x020000,be32(1)),tfdt=fbox('tfdt',1,0,be32(Math.floor(dts/4294967296)),be32(dts>>>0));
+  const moofLen=8+mfhd.length+8+tfhd.length+tfdt.length+32;
+  const trun=fbox('trun',0,0x701,be32(1),be32(moofLen+8),be32(dur),be32(data.length),be32(key?0x02000000:0x01010000));
+  return cat(box('moof',mfhd,box('traf',tfhd,tfdt,trun)),box('mdat',data))}
+let spot=null;
+function spotStop(){if(!spot)return;spot.stop=true;try{spot.ctl.abort()}catch(e){}
+  const v=$('spotvid');v.removeAttribute('src');v.load();spot=null;$('spotbody').hidden=true;$('spotbtn').textContent='Watch'}
+async function spotStart(){
+  const v=$('spotvid'),note=$('spotnote'),me={stop:false,ctl:new AbortController(),q:[],seq:0};spot=me;
+  $('spotbody').hidden=false;$('spotbtn').textContent='Stop';note.textContent='Connecting…';
+  if(!MSE){note.textContent='This browser can’t play the live view (iPhone needs iOS 17.1 or later).';return}
+  const ms=new MSE();v.disableRemotePlayback=true;v.src=URL.createObjectURL(ms);
+  await new Promise(r=>ms.addEventListener('sourceopen',r,{once:true}));
+  let sb=null,sps=null,pps=null,ms0=null,held=null;
+  const pump=()=>{if(!sb||sb.updating||!me.q.length||me.stop)return;try{sb.appendBuffer(me.q.shift())}catch(e){me.q.length=0}};
+  const emit=(f,next)=>{const body=cat(...nals(f.data).filter(n=>{const t=n[0]&31;return t!=7&&t!=8&&t!=9}).flatMap(n=>[be32(n.length),n]));
+    const dur=next?Math.min(9000,Math.max(1,(next.ms-f.ms)*90)):3000;me.q.push(mp4Frag(++me.seq,(f.ms-ms0)*90,dur,f.type==1,body));pump()};
+  const onFrame=f=>{
+    if(f.type==4){for(const n of nals(f.data)){const t=n[0]&31;if(t==7)sps=n;else if(t==8)pps=n}
+      if(!sb&&sps&&pps){const codec='avc1.'+[sps[1],sps[2],sps[3]].map(x=>x.toString(16).padStart(2,'0')).join('');
+        sb=ms.addSourceBuffer('video/mp4; codecs="'+codec+'"');sb.mode='segments';sb.addEventListener('updateend',()=>{tidy();pump()});
+        me.q.push(mp4Init(sps,pps,1280,720))}
+      return}
+    if(!sb)return;if(ms0==null){if(f.type!=1)return;ms0=f.ms}
+    if(f.ms<ms0){ms0=f.ms;held=null} // the goggles restarted the stream
+    if(held)emit(held,f);held=f};
+  const tidy=()=>{const b=sb.buffered;if(!b.length)return;const end=b.end(b.length-1);
+    if(v.paused)v.play().catch(()=>{});
+    if(end-v.currentTime>0.6)v.currentTime=end-0.1; // stay at the live edge
+    note.textContent='Live';
+    if(!sb.updating&&v.currentTime-b.start(0)>20)sb.remove(b.start(0),v.currentTime-5)};
+  try{
+    const r=await fetch(SPOT_URL,{signal:me.ctl.signal,cache:'no-store'});
+    if(!r.ok){note.textContent=r.status==503?'The goggles’ recorder isn’t running.':'No live view ('+r.status+').';return}
+    note.textContent='Waiting for video…';
+    const rd=r.body.getReader();let buf=Z(0);
+    while(!me.stop){const {value,done}=await rd.read();if(done)break;
+      buf=buf.length?cat(buf,value):value;let p=0;
+      while(buf.length-p>=9){const n=(buf[p]<<24|buf[p+1]<<16|buf[p+2]<<8|buf[p+3])>>>0;if(buf.length-p<9+n)break;
+        onFrame({ms:(buf[p+4]<<24|buf[p+5]<<16|buf[p+6]<<8|buf[p+7])>>>0,type:buf[p+8],data:buf.slice(p+9,p+9+n)});p+=9+n}
+      buf=buf.subarray(p)}
+    if(!me.stop)note.textContent='The live view stopped.'}
+  catch(e){if(!me.stop)note.textContent='Can’t reach the live view.'}
+}
+$('spotbtn').onclick=()=>spot?spotStop():spotStart();
+$('spotvid').onclick=e=>{const v=e.target;(v.requestFullscreen||v.webkitEnterFullscreen||(()=>{})).call(v)};
 function specStop(){specOn=false;clearTimeout(specTimer);$('specbody').hidden=true;$('specbtn').textContent='Scan'}
 async function specPoll(){
   if(!specOn)return;
