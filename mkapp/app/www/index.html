@@ -406,12 +406,12 @@ async function spotStart(){
     if(!sb)return;if(!started){if(f.type!=1)return;started=true}
     if(held)emit(held,f);held=f};
   const tidy=()=>{const b=sb.buffered;if(!b.length)return;const end=b.end(b.length-1);
-    // Keep a small cushion so a late packet doesn't stall the picture: start
-    // with 0.3 s in hand, play at normal speed (changing it makes browsers
+    // Keep a cushion so phone Wi-Fi hiccups don't stall the picture: start
+    // with 0.8 s in hand, play at normal speed (changing it makes browsers
     // stall and drop frames), and only jump ahead when well behind.
     const lag=end-v.currentTime;
-    if(v.paused&&lag>=0.3)v.play().catch(()=>{});
-    if(lag>1.5)v.currentTime=end-0.4;
+    if(v.paused&&lag>=0.8)v.play().catch(()=>{});
+    if(lag>3)v.currentTime=end-0.8;
     note.textContent='Live';
     if(!sb.updating&&v.currentTime-b.start(0)>20)sb.remove(b.start(0),v.currentTime-5)};
   try{
