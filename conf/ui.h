@@ -260,7 +260,7 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 // menu bar.
 #define UI_SCANNOW_SCANNER_PAD_LEFT       UI_SCANNOW_MODE_BTN_X0
 #define UI_SCANNOW_SCANNER_SIZE           780, 160
-#define UI_SCANNOW_PROG_BAR_SIZE          320, 32
+#define UI_SCANNOW_PROG_BAR_SIZE          320, 8
 #define UI_SCANNOW_FREQ_SIZE              788, 320
 #define UI_CLOCK_COLS                     THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_CLOCK_ROWS                     40, 40, 40, 40, 40, 10, 6, 40, 40, 40, LV_GRID_TEMPLATE_LAST

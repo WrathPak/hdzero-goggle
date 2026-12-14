@@ -27,6 +27,7 @@
 #include "driver/screen.h"
 #include "driver/uart.h"
 #include "lang/language.h"
+#include "ui/ui_theme.h"
 #include "ui/page_common.h"
 #include "ui/ui_main_menu.h"
 #include "ui/ui_style.h"
@@ -119,6 +120,21 @@ static bool results_receiver_parked = false; // HDZ RX is parked on the focused
                                              // result (right after a scan), so a
                                              // pick enters video near-instantly
 
+// A scan-page button: accent fill when focused, a faint fill otherwise.
+static void style_scan_btn(lv_obj_t *btn, bool focused) {
+    lv_obj_set_style_bg_color(btn, focused ? THEME_ACCENT : THEME_WHITE, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(btn, focused ? LV_OPA_COVER : THEME_GROUP_OPA * 2, LV_PART_MAIN);
+    lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(btn, THEME_CONTROL_RADIUS, LV_PART_MAIN);
+    lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
+    lv_obj_t *lbl = lv_obj_get_child(btn, 0);
+    if (lbl) {
+        lv_obj_set_style_text_color(lbl, THEME_WHITE, 0);
+        lv_obj_set_style_text_opa(lbl, focused ? LV_OPA_COVER : (lv_opa_t)200, 0);
+        lv_obj_set_style_text_font(lbl, focused ? THEME_FONT_BODY_EMPH : THEME_FONT_BODY, 0);
+    }
+}
+
 static void update_mode_btn_focus(void) {
     // Theme button background defaults are very light on this skin and the
     // label text ends up invisible. Style each button explicitly: dark grey
@@ -126,16 +142,7 @@ static void update_mode_btn_focus(void) {
     for (int i = 0; i < SCAN_MODE_COUNT; i++) {
         if (!mode_btns[i]) continue;
         bool is_focused = page_focused && (i == idle_sel);
-        lv_obj_set_style_bg_color(mode_btns[i],
-                                  is_focused ? lv_color_make(0, 0xA0, 0)
-                                             : lv_color_make(0x40, 0x40, 0x40),
-                                  LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(mode_btns[i], LV_OPA_100, LV_PART_MAIN);
-        lv_obj_set_style_border_width(mode_btns[i],
-                                      is_focused ? 2 : 0, LV_PART_MAIN);
-        lv_obj_set_style_border_color(mode_btns[i],
-                                      lv_color_make(0xFF, 0xFF, 0xFF),
-                                      LV_PART_MAIN);
+        style_scan_btn(mode_btns[i], is_focused);
         if (is_focused) {
             lv_obj_add_state(mode_btns[i], LV_STATE_FOCUSED);
         } else {
@@ -144,15 +151,7 @@ static void update_mode_btn_focus(void) {
     }
     if (last_scan_btn) {
         bool sel = page_focused && (idle_sel == SCAN_MODE_COUNT);
-        lv_obj_set_style_bg_color(last_scan_btn,
-                                  sel ? lv_color_make(0, 0xA0, 0)
-                                      : lv_color_make(0x40, 0x40, 0x40),
-                                  LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(last_scan_btn, LV_OPA_100, LV_PART_MAIN);
-        lv_obj_set_style_border_width(last_scan_btn, sel ? 2 : 0, LV_PART_MAIN);
-        lv_obj_set_style_border_color(last_scan_btn,
-                                      lv_color_make(0xFF, 0xFF, 0xFF),
-                                      LV_PART_MAIN);
+        style_scan_btn(last_scan_btn, sel);
         if (sel)
             lv_obj_add_state(last_scan_btn, LV_STATE_FOCUSED);
         else
@@ -303,19 +302,18 @@ static void apply_auto_detect_for_mode(scan_mode_t mode) {
 // gives the selected row a distinct background so the dial cursor is visible.
 static void style_auto_list_row(lv_obj_t *btn, bool is_focused) {
     if (!btn) return;
-    lv_obj_set_style_bg_color(btn,
-                              is_focused ? lv_color_make(0, 0xA0, 0)
-                                         : lv_color_make(0x30, 0x30, 0x30),
-                              LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(btn, LV_OPA_100, LV_PART_MAIN);
-    lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(btn, 8, LV_PART_MAIN);
-    lv_obj_set_style_radius(btn, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(btn, THEME_WHITE, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(btn, is_focused ? THEME_FOCUS_OPA : LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(btn, is_focused ? THEME_FOCUS_RING : 0, LV_PART_MAIN);
+    lv_obj_set_style_border_color(btn, THEME_ACCENT, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(btn, 8, LV_PART_MAIN);
+    lv_obj_set_style_pad_hor(btn, THEME_ROW_PAD_X, LV_PART_MAIN);
+    lv_obj_set_style_radius(btn, THEME_ROW_RADIUS, LV_PART_MAIN);
     // lv_list_add_btn wraps the label in the first child; reach in to color it.
     lv_obj_t *lbl = lv_obj_get_child(btn, 0);
     if (lbl) {
-        lv_obj_set_style_text_color(lbl, lv_color_make(0xFF, 0xFF, 0xFF), 0);
-        lv_obj_set_style_text_font(lbl, UI_SCANNOW_NOTE_FONT, 0);
+        lv_obj_set_style_text_color(lbl, THEME_WHITE, 0);
+        lv_obj_set_style_text_font(lbl, THEME_FONT_BODY, 0);
     }
 }
 
@@ -544,14 +542,11 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_set_size(progressbar, UI_SCANNOW_PROG_BAR_SIZE);
     lv_obj_center(progressbar);
     lv_bar_set_value(progressbar, 0, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(progressbar, lv_color_make(0xff, 0xff, 0xff), LV_PART_MAIN);
-    lv_obj_set_style_radius(progressbar, 0, LV_PART_MAIN);
-#if defined(HDZBOXPRO)
-    lv_obj_set_style_bg_color(progressbar, lv_color_make(0, 0x80, 0), LV_PART_INDICATOR);
-#else
-    lv_obj_set_style_bg_color(progressbar, lv_color_make(0, 0xff, 0), LV_PART_INDICATOR);
-#endif
-    lv_obj_set_style_radius(progressbar, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(progressbar, THEME_WHITE, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(progressbar, THEME_FILL_OPA, LV_PART_MAIN);
+    lv_obj_set_style_radius(progressbar, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(progressbar, THEME_ACCENT, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(progressbar, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
 
     lv_obj_set_grid_cell(progressbar, LV_GRID_ALIGN_START, 0, 1,
                          LV_GRID_ALIGN_CENTER, 1, 1);
@@ -572,7 +567,8 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     scan_note_set_default();
     lv_obj_set_style_text_font(label2, UI_SCANNOW_NOTE_FONT, 0);
     lv_obj_set_style_text_align(label2, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(label2, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
+    lv_obj_set_style_text_color(label2, THEME_WHITE, 0);
+    lv_obj_set_style_text_opa(label2, THEME_TEXT_SECONDARY, 0);
     lv_obj_set_style_pad_top(label2, UI_SCANNOW_NOTE_PAD, 0);
     lv_label_set_long_mode(label2, LV_LABEL_LONG_WRAP);
     lv_obj_set_grid_cell(label2, LV_GRID_ALIGN_START, 2, 1,
@@ -677,9 +673,8 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_set_size(auto_list, lv_pct(100), lv_pct(100));
     // Theme default has near-white list bg + near-white label text, so
     // populated rows render invisibly. Force dark background.
-    lv_obj_set_style_bg_color(auto_list, lv_color_make(0x20, 0x20, 0x20),
-                              LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(auto_list, LV_OPA_100, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(auto_list, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(auto_list, 2, LV_PART_MAIN);
     lv_obj_set_style_border_width(auto_list, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(auto_list, 4, LV_PART_MAIN);
     lv_obj_add_flag(auto_list, LV_OBJ_FLAG_HIDDEN);
@@ -693,7 +688,8 @@ static lv_obj_t *page_scannow_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_label_set_text(exit_note, buf);
     lv_obj_set_style_text_font(exit_note, UI_PAGE_LABEL_FONT, 0);
     lv_obj_set_style_text_align(exit_note, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_text_color(exit_note, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
+    lv_obj_set_style_text_color(exit_note, THEME_WHITE, 0);
+    lv_obj_set_style_text_opa(exit_note, THEME_TEXT_TERTIARY, 0);
     lv_label_set_long_mode(exit_note, LV_LABEL_LONG_WRAP);
 #if SCAN_MODE_COUNT == 1
     // G1 backs out automatically when a scan finds nothing, so the hint only
