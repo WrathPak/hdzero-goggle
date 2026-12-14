@@ -1,0 +1,4 @@
+# Backup Wi-Fi networks for Lumen. Rename this file to wifi.txt to use it.
+# One network per line: network name, a comma, then the password.
+# The network saved in the goggles' Wi-Fi menu is always tried first.
+My Phone Hotspot,hotspot-password

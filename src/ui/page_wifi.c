@@ -22,6 +22,8 @@
 #include "core/app_state.h"
 #include "core/common.hh"
 #include "core/dvr.h"
+#include "core/dvr_extras.h"
+#include "core/wifi_extra.h"
 #include "lang/language.h"
 #include "ui/page_common.h"
 #include "ui/ui_attribute.h"
@@ -245,7 +247,9 @@ static void page_wifi_update_services() {
         fprintf(fp, "network={\n");
         fprintf(fp, "ssid=\"%s\"\n", g_setting.wifi.ssid[WIFI_MODE_STA]);
         fprintf(fp, "psk=\"%s\"\n", g_setting.wifi.passwd[WIFI_MODE_STA]);
+        fprintf(fp, "priority=100\n");
         fprintf(fp, "}\n");
+        wifi_extra_networks_write(fp);
         fclose(fp);
     }
 
@@ -369,6 +373,7 @@ static void page_wifi_update_settings() {
             system_exec("dropbear");
         }
     }
+    dvr_web_apply();
 }
 
 /**
