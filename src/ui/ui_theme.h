@@ -45,6 +45,9 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_GROUP_OPA      ((lv_opa_t)15)  // ~6%
 #define THEME_HIGHLIGHT_OPA  ((lv_opa_t)36)  // ~14%, selected sidebar entry
 #define THEME_FOCUS_OPA      ((lv_opa_t)31)  // ~12%, focused row
+#define THEME_FILL_OPA       ((lv_opa_t)46)  // ~18%, slider track, idle controls
+#define THEME_ACCENT_EDIT    lv_color_hex(0x64D2FF) // a control being adjusted
+#define THEME_CONTROL        lv_color_hex(0x2C2C30) // opaque control fill
 
 #if defined(HDZBOXPRO)
 
@@ -78,6 +81,9 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_TILE           24
 #define THEME_TILE_RADIUS    7
 #define THEME_FOCUS_RING     2
+#define THEME_ROW_RADIUS     12
+#define THEME_CONTROL_RADIUS 10
+#define THEME_KNOB_PAD       6
 #define THEME_STATUS_H       36
 #define THEME_STATUS_Y       10
 #define THEME_STATUS_PAD_X   18
@@ -117,6 +123,9 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_TILE           36
 #define THEME_TILE_RADIUS    10
 #define THEME_FOCUS_RING     2
+#define THEME_ROW_RADIUS     16
+#define THEME_CONTROL_RADIUS 14
+#define THEME_KNOB_PAD       10
 #define THEME_STATUS_H       52
 #define THEME_STATUS_Y       40
 #define THEME_STATUS_PAD_X   26

@@ -2,11 +2,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "../conf/ui.h"
 
 #include "lang/language.h"
 #include "ui/ui_attribute.h"
+#include "ui/ui_theme.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 bool g_sdcard_enable = false;
@@ -36,10 +38,28 @@ int create_text(struct menu_obj_s *s, lv_obj_t *parent, bool is_icon, const char
         lv_obj_set_style_text_color(label, lv_color_hex(TEXT_COLOR_DEFAULT), 0);
         lv_label_set_long_mode(label, LV_LABEL_LONG_SCROLL_CIRCULAR);
         //    lv_obj_set_flex_grow(label, 1);
+
+        if (!s && !is_icon) {
+            // A page title (Power:): show it as a headline without the colon,
+            // lined up with the row labels below it.
+            const char *t = lv_label_get_text(label);
+            size_t n = strlen(t);
+            if (n > 1 && t[n - 1] == ':') {
+                char buf[64];
+                snprintf(buf, sizeof(buf), "%.*s", (int)(n - 1), t);
+                lv_label_set_text(label, buf);
+            }
+            lv_obj_set_style_text_font(label, THEME_FONT_HEADLINE, 0);
+            lv_obj_set_style_text_color(label, THEME_WHITE, 0);
+            lv_obj_set_style_pad_left(obj, THEME_ROW_PAD_X, 0);
+            lv_obj_set_style_pad_bottom(obj, THEME_TITLE_GAP, 0);
+        }
     }
     if (is_icon) {
         img = lv_img_create(obj);
         lv_img_set_src(img, &img_arrow);
+        lv_obj_set_style_img_recolor(img, THEME_ACCENT, 0);
+        lv_obj_set_style_img_recolor_opa(img, LV_OPA_COVER, 0);
     }
 
     if (builder_variant == LV_MENU_ITEM_BUILDER_VARIANT_2 && is_icon && txt) {
@@ -85,13 +105,22 @@ lv_obj_t *create_msgbox_item(const char *title, const char *message) {
     lv_obj_set_width(msgbox, UI_PAGE_MSG_BOX_SIZE);
     lv_obj_center(msgbox);
 
-    lv_obj_set_style_bg_color(msgbox, lv_color_make(19, 19, 19), 0);
+    lv_obj_set_style_bg_color(msgbox, THEME_CONTROL, 0);
+    lv_obj_set_style_bg_opa(msgbox, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(msgbox, THEME_ROW_RADIUS * 2, 0);
+    lv_obj_set_style_pad_all(msgbox, THEME_CONTENT_PAD_X, 0);
+    lv_obj_set_style_shadow_width(msgbox, 40, 0);
+    lv_obj_set_style_shadow_color(msgbox, lv_color_black(), 0);
+    lv_obj_set_style_shadow_opa(msgbox, LV_OPA_50, 0);
+    lv_obj_set_style_border_width(msgbox, 1, 0);
+    lv_obj_set_style_border_color(msgbox, THEME_WHITE, 0);
+    lv_obj_set_style_border_opa(msgbox, THEME_BORDER_OPA, 0);
 
-    lv_obj_set_style_text_color(lv_msgbox_get_title(msgbox), lv_color_make(0, 255, 0), 0);
-    lv_obj_set_style_text_color(lv_msgbox_get_text(msgbox), lv_color_hex(TEXT_COLOR_DEFAULT), 0);
-
-    lv_obj_set_style_border_width(msgbox, 3, 0);
-    lv_obj_set_style_border_color(msgbox, lv_palette_main(LV_PALETTE_RED), 0);
+    lv_obj_set_style_text_font(lv_msgbox_get_title(msgbox), THEME_FONT_HEADLINE, 0);
+    lv_obj_set_style_text_color(lv_msgbox_get_title(msgbox), THEME_WHITE, 0);
+    lv_obj_set_style_text_font(lv_msgbox_get_text(msgbox), THEME_FONT_BODY, 0);
+    lv_obj_set_style_text_color(lv_msgbox_get_text(msgbox), THEME_WHITE, 0);
+    lv_obj_set_style_text_opa(lv_msgbox_get_text(msgbox), THEME_TEXT_SECONDARY + 60, 0);
 
     return msgbox;
 }
@@ -169,13 +198,12 @@ void create_slider_item_compact(slider_group_t *slider_group, lv_obj_t *parent, 
     lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_INDICATOR | STATE_DISABLED);
     lv_obj_add_style(slider_group->slider, &style_silder_pressed_color, LV_PART_INDICATOR | LV_STATE_PRESSED);
 
-    lv_obj_set_style_bg_opa(slider_group->slider, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_pad_ver(slider_group->slider, 10, LV_PART_KNOB);
-    lv_obj_set_style_pad_hor(slider_group->slider, 2, LV_PART_KNOB);
+    lv_obj_add_style(slider_group->slider, &style_silder_knob, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(slider_group->slider, THEME_KNOB_PAD - 1, LV_PART_KNOB);
     lv_obj_set_style_bg_color(slider_group->slider, lv_color_hex(TEXT_COLOR_DISABLE), LV_PART_KNOB | STATE_DISABLED);
     lv_obj_add_style(slider_group->slider, &style_silder_pressed_color, LV_PART_KNOB | LV_STATE_PRESSED);
 
-    lv_obj_set_size(slider_group->slider, 0, 2);
+    lv_obj_set_size(slider_group->slider, 0, 4);
     lv_slider_set_range(slider_group->slider, 0, range);
     lv_slider_set_value(slider_group->slider, default_value, LV_ANIM_OFF);
     lv_obj_set_grid_cell(slider_group->slider, LV_GRID_ALIGN_STRETCH, 2, 2,
@@ -281,11 +309,27 @@ lv_obj_t *create_dropdown_item(lv_obj_t *parent, const char *options, int col, i
     lv_obj_set_style_pad_top(obj, pad_top, 0);
     lv_obj_set_size(obj, width, height);
     lv_obj_set_style_text_color(obj, lv_color_hex(TEXT_COLOR_DISABLE), STATE_DISABLED);
-#ifdef HDZBOXPRO
-    lv_obj_set_style_bg_color(obj, lv_color_hex(0x606060), 0); // bg color
-    // lv_obj_set_style_border_width(obj, 2, 0);
-    lv_obj_set_style_border_color(obj, lv_color_hex(0x606060), 0);
-#endif
+    lv_obj_set_style_bg_color(obj, THEME_CONTROL, 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(obj, THEME_WHITE, 0);
+    lv_obj_set_style_radius(obj, THEME_CONTROL_RADIUS, 0);
+    lv_obj_set_style_border_width(obj, 1, 0);
+    lv_obj_set_style_border_color(obj, THEME_WHITE, 0);
+    lv_obj_set_style_border_opa(obj, THEME_BORDER_OPA, 0);
+    // Inter has no symbol glyphs; draw the chevron from the built-in font.
+    lv_obj_set_style_text_font(obj, &lv_font_montserrat_16, LV_PART_INDICATOR);
+    lv_obj_set_style_text_opa(obj, THEME_TEXT_SECONDARY, LV_PART_INDICATOR);
+
+    lv_obj_t *list = lv_dropdown_get_list(obj);
+    lv_obj_set_style_text_font(list, font, 0);
+    lv_obj_set_style_text_color(list, THEME_WHITE, 0);
+    lv_obj_set_style_bg_color(list, THEME_CONTROL, 0);
+    lv_obj_set_style_radius(list, THEME_CONTROL_RADIUS, 0);
+    lv_obj_set_style_border_width(list, 1, 0);
+    lv_obj_set_style_border_color(list, THEME_WHITE, 0);
+    lv_obj_set_style_border_opa(list, THEME_BORDER_OPA, 0);
+    lv_obj_set_style_bg_color(list, THEME_ACCENT, LV_PART_SELECTED | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(list, THEME_ACCENT, LV_PART_SELECTED | LV_STATE_PRESSED);
     lv_obj_set_grid_cell(obj, column_align, col, col_span, LV_GRID_ALIGN_CENTER, row, 1);
 
     return obj;
@@ -309,6 +353,8 @@ static void create_btn_with_arrow(lv_obj_t *parent, btn_with_arr_t *btn_a, const
 
     btn_a->arrow = lv_img_create(btn_a->container);
     lv_img_set_src(btn_a->arrow, &img_arrow1);
+    lv_obj_set_style_img_recolor(btn_a->arrow, THEME_ACCENT, 0);
+    lv_obj_set_style_img_recolor_opa(btn_a->arrow, LV_OPA_COVER, 0);
     lv_obj_add_flag(btn_a->arrow, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_grid_cell(btn_a->arrow, LV_GRID_ALIGN_END, 0, 1,
                          LV_GRID_ALIGN_CENTER, 0, 1);
@@ -381,6 +427,8 @@ static void create_btn_with_arrow_compact(lv_obj_t *parent, btn_with_arr_t *btn_
 
     btn_a->arrow = lv_img_create(btn_a->container);
     lv_img_set_src(btn_a->arrow, &img_arrow1);
+    lv_obj_set_style_img_recolor(btn_a->arrow, THEME_ACCENT, 0);
+    lv_obj_set_style_img_recolor_opa(btn_a->arrow, LV_OPA_COVER, 0);
     lv_img_set_zoom(btn_a->arrow, zoom_factor);
 
     lv_obj_set_style_pad_top(btn_a->arrow, 0, 0);

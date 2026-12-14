@@ -48,6 +48,7 @@ SDL_mutex *global_sdl_mutex;
 #include "driver/rtc.h"
 #include "driver/screen.h"
 #include "driver/tp2825.h"
+#include "ui/ui_theme.h"
 #include "ui/page_power.h"
 #include "ui/page_scannow.h"
 #include "ui/page_source.h"
@@ -231,10 +232,10 @@ void lvgl_init() {
     style_init();
     lvgl_init_porting();
     lv_disp_t *dispp = lv_disp_get_default();
-    lv_theme_t *theme = lv_theme_default_init(dispp, lv_color_make(0xff, 0xff, 0xff), lv_palette_main(LV_PALETTE_RED),
-                                              false, LV_FONT_DEFAULT);
+    lv_theme_t *theme = lv_theme_default_init(dispp, THEME_ACCENT, THEME_ACCENT_EDIT,
+                                              true, LV_FONT_DEFAULT);
     lv_disp_set_theme(dispp, theme);
-    lv_obj_set_style_bg_color(lv_scr_act(), lv_color_make(64, 64, 64), 0);
+    lv_obj_set_style_bg_color(lv_scr_act(), THEME_BACKDROP, 0);
 }
 
 int main(int argc, char *argv[]) {
