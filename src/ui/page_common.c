@@ -382,7 +382,50 @@ static void create_btn_with_arrow(lv_obj_t *parent, btn_with_arr_t *btn_a, const
 #endif
 }
 
+// Two options that read as on/off show as a switch instead. Returns the option
+// index meaning "on", or -1 when the pair is something else (4x3/16x9 etc).
+static int btn_group_switch_on_index(const char *name0, const char *name1) {
+    const char *on[] = {_lang("On"), _lang("Yes")};
+    const char *off[] = {_lang("Off"), _lang("No")};
+    for (int i = 0; i < 2; i++) {
+        if (!strcmp(name0, on[i]) && !strcmp(name1, off[i]))
+            return 0;
+        if (!strcmp(name0, off[i]) && !strcmp(name1, on[i]))
+            return 1;
+    }
+    return -1;
+}
+
+static void btn_group_create_switch(btn_group_t *btn_group, lv_obj_t *parent, int row) {
+    for (int i = 0; i < btn_group->valid; i++)
+        lv_obj_add_flag(btn_group->btn_a[i].container, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *sw = lv_switch_create(parent);
+    btn_group->sw = sw;
+    lv_obj_clear_flag(sw, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(sw, THEME_SWITCH_W, THEME_SWITCH_H);
+    lv_obj_set_style_bg_color(sw, THEME_WHITE, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sw, THEME_FILL_OPA, LV_PART_MAIN);
+    lv_obj_set_style_border_width(sw, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(sw, LV_OPA_TRANSP, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(sw, THEME_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, THEME_WHITE, LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(sw, LV_OPA_COVER, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(sw, -3, LV_PART_KNOB);
+    lv_obj_set_style_opa(sw, LV_OPA_40, STATE_DISABLED);
+    // Right edge of the row, inside the focus highlight.
+    lv_obj_set_grid_cell(sw, LV_GRID_ALIGN_END, 2, 4, LV_GRID_ALIGN_CENTER, row, 1);
+    lv_obj_set_style_translate_x(sw, -THEME_ROW_PAD_X, 0);
+}
+
 void btn_group_set_sel(btn_group_t *btn_group, int sel) {
+    if (btn_group->sw) {
+        if (sel == btn_group->on_index)
+            lv_obj_add_state(btn_group->sw, LV_STATE_CHECKED);
+        else
+            lv_obj_clear_state(btn_group->sw, LV_STATE_CHECKED);
+    }
     // LOGI("set sel, valid=%d, sel=%d", btn_group->valid, sel);
     for (int i = 0; i < btn_group->valid; i++) {
         if (i == sel) {
@@ -464,6 +507,8 @@ void create_btn_group_item_compact(btn_group_t *btn_group, lv_obj_t *parent, int
         return;
     btn_group->valid = count;
     btn_group->current = 0;
+    btn_group->sw = NULL;
+    btn_group->on_index = -1;
 
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, name);
@@ -492,6 +537,8 @@ void create_btn_group_item(btn_group_t *btn_group, lv_obj_t *parent, int count, 
         return;
     btn_group->valid = count;
     btn_group->current = 0;
+    btn_group->sw = NULL;
+    btn_group->on_index = (count == 2) ? btn_group_switch_on_index(name0, name1) : -1;
 
     btn_group->label = lv_label_create(parent);
     lv_label_set_text(btn_group->label, name);
@@ -518,6 +565,9 @@ void create_btn_group_item(btn_group_t *btn_group, lv_obj_t *parent, int count, 
         create_btn_with_arrow(parent, &btn_group->btn_a[3], name3, row, 5);
     }
 
+    if (btn_group->on_index >= 0)
+        btn_group_create_switch(btn_group, parent, row);
+
     btn_group_set_sel(btn_group, 0);
 }
 
@@ -527,6 +577,8 @@ void create_btn_group_item2(btn_group_t *btn_group, lv_obj_t *parent, int count,
         return;
     btn_group->valid = count;
     btn_group->current = 0;
+    btn_group->sw = NULL;
+    btn_group->on_index = -1;
 
     lv_obj_t *label = lv_label_create(parent);
     lv_label_set_text(label, name);
@@ -597,6 +649,13 @@ void btn_group_show(btn_group_t *btn_group, bool visible) {
         }
     }
 
+    if (btn_group->sw) {
+        if (visible)
+            lv_obj_clear_flag(btn_group->sw, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(btn_group->sw, LV_OBJ_FLAG_HIDDEN);
+    }
+
     int sel = btn_group_get_sel(btn_group);
     if (visible) {
         lv_obj_clear_flag(btn_group->btn_a[sel].arrow, LV_OBJ_FLAG_HIDDEN);
@@ -616,6 +675,13 @@ void btn_group_enable(btn_group_t *btn_group, bool enable) {
         } else {
             lv_obj_add_state(btn_group->btn_a[i].label, STATE_DISABLED);
         }
+    }
+
+    if (btn_group->sw) {
+        if (enable)
+            lv_obj_clear_state(btn_group->sw, STATE_DISABLED);
+        else
+            lv_obj_add_state(btn_group->sw, STATE_DISABLED);
     }
 
     const int sel = btn_group_get_sel(btn_group);

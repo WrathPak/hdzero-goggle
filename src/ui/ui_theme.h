@@ -84,6 +84,8 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_ROW_RADIUS     12
 #define THEME_CONTROL_RADIUS 10
 #define THEME_KNOB_PAD       6
+#define THEME_SWITCH_W       44
+#define THEME_SWITCH_H       26
 #define THEME_STATUS_H       36
 #define THEME_STATUS_Y       10
 #define THEME_STATUS_PAD_X   18
@@ -126,6 +128,8 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_ROW_RADIUS     16
 #define THEME_CONTROL_RADIUS 14
 #define THEME_KNOB_PAD       10
+#define THEME_SWITCH_W       60
+#define THEME_SWITCH_H       36
 #define THEME_STATUS_H       52
 #define THEME_STATUS_Y       40
 #define THEME_STATUS_PAD_X   26

@@ -110,6 +110,8 @@ typedef struct {
     int valid;
     int current;
     lv_obj_t *label;
+    lv_obj_t *sw;  // on/off switch shown in place of two On/Off (or Yes/No) options
+    int on_index;  // which option the switch's "on" position stands for
 } btn_group_t;
 
 typedef struct {
