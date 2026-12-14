@@ -1,191 +1,75 @@
-# ripples' Custom HDZero Goggles Firmware
+# Lumen
 
-**v2.0.0 is out!!!** 2.0.0 is not yet available here on Github, and will take some time. To download and install 2.0.0, please visit my [Official Releases Webpage](https://lvty.ai/ripples/releases) or my backup [Google Drive Link](https://drive.google.com/drive/folders/14ezBpQo4ZG21I2yrCcF9tBsc_OlxSsZO?usp=share_link)
+My own firmware for HDZero goggles.
 
-To install this Github firmware, head on over to the [releases](https://github.com/LVTY-AI/hdzero-goggle/releases) page and download the latest version for your goggles! I also have backups on [Google Drive](https://drive.google.com/drive/folders/1L3Wu2_ggWYJpjnqjVrTsP1es7GogYQT6?usp=share_link), as well as the recovery firmware files and VTX firmwares on there.
+I fly a BoxPro, and I wanted more out of it. Ripples' firmware is great, but some of its best ideas were kept for donors only. So I built my own take on those ideas, then kept going: a phone page that runs the goggles, a live spotter view, a spectrum scanner, flight stats, quad profiles and a cleaner menu.
 
-## A couple of quick FAQ's I get very often:
+Lumen is built on [Ripples' firmware](https://github.com/LVTY-AI/hdzero-goggle), which is built on the official [HDZero goggle firmware](https://github.com/hd-zero/hdzero-goggle). Everything here is free.
 
-**1. Does this have all of the latest changes from the official HDZero Github and do you have the fixes for DVR, Scroll Wheel, and Ghosting?**
+<p>
+  <img src="docs/img/phone_live.png" width="240" alt="Phone page: channel, quads and recent channels">
+  <img src="docs/img/phone_spotter.png" width="240" alt="Spotter view: the goggles' picture on a phone">
+  <img src="docs/img/phone_spectrum.png" width="240" alt="Spectrum on the phone">
+</p>
 
-Yes. In fact, I also have a bunch of other features pulled in from other forks and custom repos out there. My firmware has significant changes and fixes over the official HDZero Github. This means I have the DVR fix for the G2 and the ghosting fix for the BoxPros. The scroll wheel fixes are included, but this is mostly a hardware issue. I suggest you reach out to HDZero support to get your scroll wheel replaced if my firmware doesn't solve your issues.
+## What it does
 
+### From your phone
 
-**2. Is this firmware safe and will it brick my goggles or void the warranty?**
+Join the goggles to your Wi-Fi (or theirs) and open **lumen.local**. Add it to your home screen and it works like an app.
 
-Yes, it's safe. Loads of people use it, myself included. No, it won't brick your goggles or void the warranty. This firmware is less likely to brick your goggles than the official firmware and actually has critical fixes that will extend your goggles' lifespan and prevent them from having issues and dying randomly. I test this firmware on my own goggles before it ever gets released.
+- **Spotter view.** Your buddy watches what you see, live, on their phone. Tap the video for full screen.
+- **Channels.** Pick HDZero or analog channels with one tap, and jump back to the last few you flew.
+- **Quad profiles.** Save a quad's channel, OSD, audio and logo, then switch the whole setup with one tap.
+- **Spectrum.** See which channels are busy and which are clear, and tap a clear one to switch. On analog it shows your channel's signal live and sweeps the band when you ask.
+- **Record.** Start and stop recording, and see the goggles' battery, time left and temperature.
+- **Clips.** Watch, star, download and delete clips, and clear out the short crash clips.
+- **Stats.** Flights today, this week and all time, per quad, with a signal report for each flight.
+- **Settings.** Recording, pilot logo, fans, battery warning, picture presets for sun, overcast or dusk, and a drag-and-drop OSD layout.
+- **Clock.** The goggles take the phone's time, so clips get the right date.
+- **Updates.** The page tells you when a new Lumen release is out.
 
+<img src="docs/img/phone_stats.png" width="240" alt="Flight stats on the phone">
 
-**3. What is different about your firmware over the official HDZero firmware?**
+### On the goggles
 
-My firmware has many new features, critical fixes, and general bug fixes that you won't find on the official firmware. The basic list is Auto HDZ/Analog, Analog and Auto Scan modes, separate image settings for analog and HDZero, RTC sync over backpack, Gradual low voltage alarm, Audio settings, Auto Bandwidth, fixed Headtracker and ELRS backpack. For a full list of features, check out the compact change log or the full release notes, both of which can be found [here](https://github.com/LVTY-AI/hdzero-goggle/releases).
+- **A cleaner menu.** Grouped sidebar, Inter font, switches for on/off options, dial hints, and your own wallpaper and startup logo from the SD card.
+- **Spectrum page.** A live sweep of 5300–5950 MHz with the clearest race channels and what's in use.
+- **DVR Tools.** Burn your pilot logo into recordings (never into what you see), turn the phone page on or off, delete unstarred clips, and see today's latest flights.
+- **Flight timer** on the OSD, and **battery time left** next to the voltage.
+- **Still pictures** from the live video.
+- **Clips named by date, time and channel**, MP4 recordings that survive a power cut, and an option to stop recording when the video drops.
+- **Updates from GitHub.** Get from GitHub on the Updates page downloads the newest release to the SD card.
+- **Wi-Fi.** Joins backup networks listed on the SD card and comes up within about 25 seconds of power-on. It can also turn itself off while you record.
 
+<p>
+  <img src="docs/img/goggle_spectrum.png" width="420" alt="Spectrum page on the goggles">
+  <img src="docs/img/goggle_dvrtools.png" width="420" alt="DVR Tools on the goggles">
+</p>
 
-**4. Which goggles are supported on your firmware?**
+### Under the hood
 
-I currently support all of the HDZero branded goggles. This includes the G1, G2, BoxPro, and BoxPro+. Divimath products are NOT supported and using my firmware for those goggles will brick them. Divimath goggles cannot be supported unless I get my hands on both versions myself, as there are 2 versions with vastly different hardware.
+- Fixed an old bug where the ELRS backpack reader ate a whole CPU core for as long as the backpack was on.
+- Faster clip list, faster boot to Wi-Fi, and a phone page that stays connected.
 
+## Goggles
 
-**5. How can I support you and this project?**
+| Goggle | Build | Notes |
+| --- | --- | --- |
+| BoxPro | `HDZERO_BOXPRO-…bin` | What I fly. Every release is tested on it. |
+| Goggle 2 | `HDZERO_GOGGLE2-…bin` | Built from the same code. |
+| Goggle 1 | `HDZERO_GOGGLE-…bin` | Built from the same code. No built-in analog receiver, so no spectrum. |
 
-If you'd like to support the work I'm doing here (and help me get a G2 for testing), you can send a donation here: [Paypal](https://www.paypal.com/paypalme/ripleyjb)
+## Install
 
-I appreciate anyone who either wants to contribute to the project here on Github, has suggestions for the project, or simply reports bugs that you find. Spreading the word about this firmware is greatly appreciated as well, as many pilots simply don't know it's out there. Maybe you guys can convince HDZero to send me some goggles for testing and adopt this as the offical firmware!
+1. Download the `.bin` for your goggles from [Releases](https://github.com/WrathPak/hdzero-goggle/releases).
+2. Copy it to the root of the SD card.
+3. On the goggles, open **Updates** and choose **Update Goggle**.
 
-As a perk for donating, your feature requests will get top priority and I'll give you early access to upcoming firmwares (there's some really cool stuff to come). I'll also have a special firmware version with some extra goodies as a thank you to those who donated $25 or more. Be sure to drop your Discord username/Github username in the donation description so I know who you are if you'd like access to priority feature requests, early access firmwares or the extra goodies firmware. It is not a requirement to donate. Firmware releases will continue to be free. Donations for this project help cover costs related to this project and will contribute to better support for all goggles users!
+Already on Lumen? Turn on Wi-Fi with internet (a phone hotspot works), open **Updates**, choose **Get from GitHub**, then **Update Goggle**.
 
+<img src="docs/img/goggle_updates.png" width="420" alt="Updates page on the goggles">
 
-If you'd like to request a feature you'd like me to add, send me a message in Discord, leave it in the #feature-suggestions channel on the [HDZero Discord](https://discord.gg/kGsnEDMb2V), or open an issue on here, and I'll get to it when I can. This is a project I'm working on in my free time, so please set timeline expectations accordingly. For any other questions you may have, feel free to send me a message on Discord!
+## Thanks
 
-I hope you enjoy my custom firmware!
-
--ripples
-
-
-
-## Environment Setup
-
-The firmware can either be built in a [devcontainer](https://containers.dev/) or natively on a linux machine.
-
-Note: decompressing the repository in Windows system may damage some files and prevent correct builds.
-
-### Devcontainer Setup
-
-This repository supports the [vscode devcontainer](https://code.visualstudio.com/docs/devcontainers/containers) integration.
-To get started, install docker, vscode and the devcontainer extension.
-A [prompt](https://code.visualstudio.com/docs/devcontainers/create-dev-container#_add-configuration-files-to-a-repository) to reopen this repository in a container should appear.
-
-### Native Setup
-
-CMake is required for generating the build files.
-A bash script is supplied to take care of the bootstrap process:
-
-```
-~/hdzero-goggle$ ./setup.sh
-```
-
-## Building Firmware
-
-In either of the above scenarios the firmware can be built via make.
-An appropiate vscode build task ships with this repository as well.
-
-Compiling HDZero Goggles:
-```
-~/hdzero-goggle$ cd build_goggle
-~/hdzero-goggle/build_goggle$ make clean all -j $(nproc)
-```
-
-The firmware is generated as hdzero-goggle/build_goggle/out/HDZERO_GOGGLE-77-206-1.1.2-ripples-<commit>.bin
-Tagged releases omit the commit suffix.
-
-Compiling HDZero BoxPro:
-```
-~/hdzero-goggle$ cd build_boxpro
-~/hdzero-goggle/build_boxpro$ make clean all -j $(nproc)
-```
-
-The firmware is generated as hdzero-goggle/build_boxpro/out/HDZERO_BOXPRO-77-211-1.1.2-ripples-<commit>.bin
-Tagged releases omit the commit suffix.
-
-### Building the firmware using nix
-
-The nix build system can be used to build the firmware on any linux system.
-Make sure that nix [is installed](https://nixos.org/download/), and the [flakes feature](https://wiki.nixos.org/wiki/Flakes) is enabled.
-No bootstrapping or installation of any tools is required.
-
-Use one of these commands to build the firmware
-
-```
-nix build .#goggle-app
-nix build .#goggle2-app
-nix build .#boxpro-app
-```
-
-After this succeeds, the firmware can be found under `./result` in the current directory.
-
-To verify that all three targets build and the unit tests pass, without creating `result` links, run `nix flake check`. It prints nothing on success.
-
-## Running the Unit Tests
-
-The host unit tests under `test/` need only bash, make, a C compiler and Python 3. Run them all with:
-
-```
-./test/run.sh
-```
-
-Every suite runs even if one fails, and failing suites are listed at the end. To run them in the nix sandbox with the flake's pinned toolchain, run:
-
-```
-nix build --no-link -L .#checks.x86_64-linux.unit-tests
-```
-
-
-## Loading the Firmware
-
-Firmware can be either flashed via goggle menu or alternatively be executed via the SD Card with a custom development script.  An example of this development script is provided below.  The goggles automatically checks to see if the develop.sh script exists in the root of the SD Card and if found develop.sh is then executed.
-
-The following files must be placed in the root of SD Card in this example. This script will then check to see if HDZGOGGLE binary has been found during bootup and if found then executed.
-
-Otherwise, if the HDZGOOGLE binary is not detected, the goggles will continue to load the built-in executable which was previously flashed.
-
-SD Card File Hierarchy:
-
-```
-/develop.sh
-/HDZGOGGLE
-```
-
-Development script (develop.sh):
-
-```
-#!/bin/sh
-
-# Load via SD Card if found
-if [ -e /mnt/extsd/HDZGOGGLE ]; then
-	/mnt/extsd/HDZGOGGLE &
-else
-	/mnt/app/app/HDZGOGGLE &
-fi
-```
-
-## Building the Emulator
-
-Goggle source code can be built natively on the host machine and used for debugging.
-
-### Library required
-
-Requires build-essential tools and SDL2 development libraries (libsdl2-dev for debian) to be already installed.
-
-```
-sudo apt-get install build-essential libsdl2-dev
-```
-
-### Build and Run
-
-Emulator support for both Goggle and BoxPro is supported by setting the appropriate compilation switches.
-
-```
-~/hdzero-goggle$ mkdir build_emu
-~/hdzero-goggle$ cd build_emu
-~/hdzero-goggle/build_emu$ cmake .. -DEMULATOR_BUILD=ON -DCMAKE_BUILD_TYPE=Debug -DHDZ_GOGGLE=ON -DHDZ_BOXPRO=OFF -DHDZ_GOGGLE2=OFF
-~/hdzero-goggle/build_emu$ make -j $(nproc)
-~/hdzero-goggle/build_emu$ ./HDZGOGGLE
-```
-
-### Emulator Keys
-
-`a` = right button press
-`w` = wheel up
-`s` = wheel down
-`d` = wheel center press
-Use `F11` to toggle full screen where applicable.
-
-## Support and Developer Channels
-
-Join the official Discord server here:
-
-https://discord.gg/kGsnEDMb2V
-
-Or the official Facebook group:
-
-https://www.facebook.com/groups/hdzero
+Thanks to the HDZero team and everyone who has worked on the goggle firmware, and to Ripples for the firmware Lumen grew out of. MIT licensed, see [LICENSE](LICENSE).
