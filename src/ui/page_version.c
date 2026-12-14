@@ -42,8 +42,10 @@ enum {
     ROW_GOGGLE_COUNT
 };
 
-#define APP_VERSION_DISPLAY_PREFIX "ripples-"
-#define APP_VERSION_IDENTITY_SUFFIX "-ripples"
+// The firmware's name. VERSION holds "<x.y.z>-<suffix>", and the build adds
+// "-<commit>" off a release tag; the Firmware page shows "Lumen x.y.z".
+#define FIRMWARE_NAME               "Lumen"
+#define APP_VERSION_IDENTITY_SUFFIX "-lumen"
 
 enum {
     ROW_BOXPRO_UPDATE_VTX = -1,
@@ -391,20 +393,21 @@ int generate_current_version(sys_version_t *sys_ver) {
                                 &sys_ver->app_major,
                                 &sys_ver->app_minor,
                                 &sys_ver->app_patch);
-    char display_app_version[32] = {0};
+    char display_app_version[48] = {0};
     if (version_fields == 3) {
+        // "1.0.0-lumen-b60dcc6" -> "Lumen 1.0.0 (b60dcc6)"
         const char *identity_suffix = strstr(numeric_version, APP_VERSION_IDENTITY_SUFFIX);
-        if (identity_suffix) {
-            snprintf(display_app_version, sizeof(display_app_version), "%s%.*s%s",
-                     APP_VERSION_DISPLAY_PREFIX,
-                     (int)(identity_suffix - numeric_version),
-                     numeric_version,
-                     identity_suffix + strlen(APP_VERSION_IDENTITY_SUFFIX));
-        } else {
-            snprintf(display_app_version, sizeof(display_app_version), "%s%s",
-                     APP_VERSION_DISPLAY_PREFIX,
-                     numeric_version);
-        }
+        const char *commit = identity_suffix ? identity_suffix + strlen(APP_VERSION_IDENTITY_SUFFIX) : "";
+        if (*commit == '-')
+            commit++;
+        const int numeric_len = identity_suffix ? (int)(identity_suffix - numeric_version)
+                                                : (int)strcspn(numeric_version, "-");
+        if (*commit)
+            snprintf(display_app_version, sizeof(display_app_version), "%s %.*s (%s)",
+                     FIRMWARE_NAME, numeric_len, numeric_version, commit);
+        else
+            snprintf(display_app_version, sizeof(display_app_version), "%s %.*s",
+                     FIRMWARE_NAME, numeric_len, numeric_version);
     } else {
         snprintf(display_app_version, sizeof(display_app_version), "%s", app_version);
     }
