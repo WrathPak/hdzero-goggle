@@ -74,6 +74,26 @@ typedef struct {
 
 static atomic_bool watching = false;
 
+// Wi-Fi power save holds packets back and sends them in bursts, which makes
+// the picture stutter. It's turned off only while a phone watches, to spare
+// the battery the rest of the time. Returns whether it was on before.
+#define WIFI_PS "/sys/kernel/debug/ieee80211/phy0/xradio/ps_disable"
+static bool wifi_power_save(bool on) {
+    char was[64] = "";
+    FILE *f = fopen(WIFI_PS, "r");
+    if (f) {
+        if (!fgets(was, sizeof(was), f))
+            was[0] = '\0';
+        fclose(f);
+    }
+    f = fopen(WIFI_PS, "w");
+    if (f) {
+        fputs(on ? "0" : "1", f);
+        fclose(f);
+    }
+    return !strncmp(was, "ps_disable=0", 12);
+}
+
 bool spotter_watching(void) {
     return watching;
 }
@@ -147,6 +167,7 @@ static void stream(int fd, int listen_fd) {
     bool const ours = connect[0] == 0;
     connect[0] = 1; // the recorder starts its live encoder for a reader
     watching = true;
+    bool const ps_was_on = wifi_power_save(false);
 
     spot_asm_t a = {.buf = malloc(SPOTTER_FRAME_MAX), .size = SPOTTER_FRAME_MAX};
     int idx = 0, idle = 0;
@@ -206,6 +227,8 @@ static void stream(int fd, int listen_fd) {
     }
     free(a.buf);
     watching = false;
+    if (ps_was_on)
+        wifi_power_save(true);
     if (ours) {
         connect[0] = 0;
         usleep(100000); // let the recorder see it before handing chunks back
