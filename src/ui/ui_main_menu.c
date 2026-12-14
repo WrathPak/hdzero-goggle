@@ -294,17 +294,76 @@ static bool sd_extra_path(char *lv_path, size_t size, const char *name) {
     return true;
 }
 
+// Decodes a picture file once into memory. LVGL's image cache is off, so a
+// file source would be re-read and re-decoded on every redraw (for JPEGs, slice
+// by slice) - that more than doubled the menu's CPU time with a wallpaper.
+// With tint_opa > 0 the tint colour is mixed in here, once, instead of by an
+// img_recolor style on every draw. Returns false when the file cannot be read.
+static bool img_load(const char *src, lv_img_dsc_t *out, lv_color_t tint, lv_opa_t tint_opa) {
+    lv_img_decoder_dsc_t dec;
+    if (lv_img_decoder_open(&dec, src, lv_color_white(), 0) != LV_RES_OK)
+        return false;
+
+    bool ok = false;
+    lv_coord_t const w = dec.header.w, h = dec.header.h;
+    size_t const size = (size_t)w * h * sizeof(lv_color_t);
+    lv_color_t *px = NULL;
+    // The JPEG decoder reports "raw" but delivers true-colour lines.
+    bool const jpeg_lines = dec.header.cf == LV_IMG_CF_RAW && dec.img_data == NULL;
+    if ((dec.header.cf == LV_IMG_CF_TRUE_COLOR || jpeg_lines) && w > 0 && h > 0)
+        px = lv_mem_alloc(size);
+    if (px) {
+        ok = true;
+        if (dec.img_data) {
+            memcpy(px, dec.img_data, size);
+        } else {
+            for (lv_coord_t y = 0; y < h && ok; y++)
+                ok = lv_img_decoder_read_line(&dec, 0, y, w, (uint8_t *)(px + (size_t)y * w)) == LV_RES_OK;
+        }
+        if (ok && tint_opa > 0) {
+            for (size_t i = 0; i < (size_t)w * h; i++)
+                px[i] = lv_color_mix(tint, px[i], tint_opa);
+        }
+    }
+    lv_img_decoder_close(&dec);
+
+    if (!ok) {
+        lv_mem_free(px);
+        return false;
+    }
+    memset(out, 0, sizeof(*out));
+    out->header.always_zero = 0;
+    out->header.w = w;
+    out->header.h = h;
+    out->header.cf = LV_IMG_CF_TRUE_COLOR;
+    out->data_size = size;
+    out->data = (const uint8_t *)px;
+    return true;
+}
+
+static void img_free(lv_img_dsc_t *img) {
+    lv_mem_free((void *)img->data);
+    img->data = NULL;
+}
+
 // A full-screen picture behind the panel, and a rounded "glass" layer the
 // size of the panel showing the pre-blurred copy. Real blur is too costly on
 // the goggles, so the frosted look is baked into the second picture.
 static void wallpaper_create(void) {
-    static char sharp_src[140], blur_src[140];
+    static lv_img_dsc_t sharp_img, frost_img;
+    char sharp_src[140], blur_src[140];
     if (!sd_extra_path(sharp_src, sizeof(sharp_src), WALLPAPER_IMG) ||
         !sd_extra_path(blur_src, sizeof(blur_src), WALLPAPER_BLUR_IMG))
         return;
+    if (!img_load(sharp_src, &sharp_img, THEME_PANEL, 0))
+        return;
+    if (!img_load(blur_src, &frost_img, THEME_PANEL, THEME_GLASS_TINT_OPA)) {
+        img_free(&sharp_img);
+        return;
+    }
 
     wallpaper = lv_img_create(lv_scr_act());
-    lv_img_set_src(wallpaper, sharp_src);
+    lv_img_set_src(wallpaper, &sharp_img);
     lv_obj_set_pos(wallpaper, 0, 0);
     lv_obj_clear_flag(wallpaper, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
@@ -318,10 +377,8 @@ static void wallpaper_create(void) {
     lv_obj_clear_flag(glass, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *frost = lv_img_create(glass);
-    lv_img_set_src(frost, blur_src);
+    lv_img_set_src(frost, &frost_img); // tint already mixed in by img_load
     lv_obj_set_pos(frost, -panel_x, -THEME_PANEL_Y);
-    lv_obj_set_style_img_recolor(frost, THEME_PANEL, 0);
-    lv_obj_set_style_img_recolor_opa(frost, THEME_GLASS_TINT_OPA, 0);
 }
 
 static void wallpaper_show(bool show) {
@@ -336,8 +393,11 @@ static void wallpaper_show(bool show) {
     }
 }
 
+static lv_img_dsc_t startup_img;
+
 static void startup_logo_delete(lv_anim_t *a) {
     lv_obj_del((lv_obj_t *)a->var);
+    img_free(&startup_img);
 }
 
 static void startup_logo_set_opa(void *obj, int32_t v) {
@@ -347,8 +407,9 @@ static void startup_logo_set_opa(void *obj, int32_t v) {
 // A full-screen logo over everything while the goggles start, read from the
 // SD card. It holds, then fades out and deletes itself. No file, no logo.
 void main_menu_startup_logo(void) {
-    static char src[140];
-    if (!sd_extra_path(src, sizeof(src), STARTUP_IMG))
+    char src[140];
+    if (!sd_extra_path(src, sizeof(src), STARTUP_IMG) ||
+        !img_load(src, &startup_img, lv_color_black(), 0))
         return;
 
     lv_obj_t *cover = lv_obj_create(lv_layer_top());
@@ -359,7 +420,7 @@ void main_menu_startup_logo(void) {
     lv_obj_clear_flag(cover, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *logo = lv_img_create(cover);
-    lv_img_set_src(logo, src);
+    lv_img_set_src(logo, &startup_img);
     lv_obj_center(logo);
 
     lv_anim_t a;
