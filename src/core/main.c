@@ -56,6 +56,7 @@ SDL_mutex *global_sdl_mutex;
 #include "ui/page_scannow.h"
 #include "ui/page_source.h"
 #include "ui/page_storage.h"
+#include "ui/page_wifi.h"
 #include "ui/ui_image_setting.h"
 #include "ui/ui_main_menu.h"
 #include "ui/ui_osd_element_pos.h"
@@ -292,6 +293,7 @@ int main(int argc, char *argv[]) {
     // 4. Initilize UI
     lvgl_init();
     main_menu_init();
+    page_wifi_early_start();
     statusbar_init();
     main_menu_startup_logo();
     dvr_extras_init();

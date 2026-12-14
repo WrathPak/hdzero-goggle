@@ -1,6 +1,7 @@
 #include "page_wifi.h"
 
 #include <arpa/inet.h>
+#include <pthread.h>
 #include <errno.h>
 #if defined(__linux__)
 #include <linux/if.h>
@@ -190,7 +191,9 @@ static void page_wifi_update_services() {
             str_write_shell_arg(fp, g_setting.wifi.clientid);
             fprintf(fp, " -r ");
             str_write_shell_arg(fp, g_setting.wifi.ip_addr);
-            fprintf(fp, " -i wlan0 -b&\n");
+            // A request a second until the radio has joined (busybox waits
+            // 3 s between tries and 20 s after a miss by default).
+            fprintf(fp, " -i wlan0 -T 1 -t 20 -A 2 -b&\n");
         }
 
         fprintf(fp, "mkdir /var/log\n");
@@ -308,6 +311,16 @@ static void page_wifi_mask_password(lv_obj_t *obj, int size) {
  */
 static void page_wifi_activate(void);
 
+// The root home folder does not survive a reboot, so SSH keys live on the SD
+// card as /mnt/extsd/authorized_keys and are installed each time SSH starts.
+// Dropbear ignores keys when the home or .ssh folder is writable by others.
+static void page_wifi_install_keys(void) {
+    system_exec("if [ -s /mnt/extsd/authorized_keys ]; then "
+                "mkdir -p /root/.ssh && chmod go-w /root && chmod 700 /root/.ssh && "
+                "cp -f /mnt/extsd/authorized_keys /root/.ssh/authorized_keys && "
+                "chmod 600 /root/.ssh/authorized_keys; fi");
+}
+
 static void page_wifi_update_settings() {
     g_setting.wifi.enable = btn_group_get_sel(&page_wifi.page_1.enable.button) == 0;
     g_setting.wifi.mode = btn_group_get_sel(&page_wifi.page_1.mode.button);
@@ -373,18 +386,44 @@ static void page_wifi_activate(void) {
         }
 
         if (g_setting.wifi.ssh) {
-            // The root home folder does not survive a reboot, so SSH keys
-            // live on the SD card as /mnt/extsd/authorized_keys and are
-            // installed here each time SSH starts. Dropbear ignores keys
-            // when the home or .ssh folder is writable by others.
-            system_exec("if [ -s /mnt/extsd/authorized_keys ]; then "
-                        "mkdir -p /root/.ssh && chmod go-w /root && chmod 700 /root/.ssh && "
-                        "cp -f /mnt/extsd/authorized_keys /root/.ssh/authorized_keys && "
-                        "chmod 600 /root/.ssh/authorized_keys; fi");
+            page_wifi_install_keys();
             system_exec("dropbear");
         }
     }
     dvr_web_apply();
+}
+
+// Wi-Fi started at boot, before the video bring-up, instead of waiting for
+// it and the SD card check (the boot step below then only finishes up).
+static volatile bool early_started = false;
+
+static void *early_start_thread(void *arg) {
+    (void)arg;
+    page_wifi_update_services();
+    if (WIFI_MODE_AP == g_setting.wifi.mode)
+        system_script(WIFI_AP_ON);
+    else
+        system_script(WIFI_STA_ON);
+    if (g_setting.wifi.ssh) {
+        page_wifi_install_keys();
+        system_exec("dropbear");
+    }
+    dvr_web_apply();
+    return NULL;
+}
+
+void page_wifi_early_start(void) {
+    if (!g_setting.wifi.enable)
+        return;
+    if (0 == strlen(g_setting.wifi.clientid)) {
+        page_wifi_generate_clientid(g_setting.wifi.clientid, WIFI_CLIENTID_MAX);
+        ini_puts("wifi", "clientid", g_setting.wifi.clientid, SETTING_INI);
+    }
+    pthread_t t;
+    if (pthread_create(&t, NULL, early_start_thread, NULL) == 0) {
+        pthread_detach(t);
+        early_started = true;
+    }
 }
 
 /**
@@ -1205,7 +1244,21 @@ static void page_wifi_on_right_button(bool is_short) {
 }
 
 void page_wifi_post_bootup_action(void (*complete_callback)()) {
-    page_wifi_update_settings();
+    if (early_started) {
+        // Already running: what the start did that needed the menu or the
+        // SD card, which may not have been ready that early.
+        if (g_app_state == APP_STATE_MAINMENU) {
+#if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
+            dvr_update_vi_conf(VR_1080P30);
+#elif defined(HDZBOXPRO)
+            dvr_update_vi_conf(VR_720P60);
+#endif
+        }
+        if (g_setting.wifi.ssh)
+            page_wifi_install_keys();
+    } else {
+        page_wifi_update_settings();
+    }
 
     if (complete_callback != NULL) {
         page_wifi_bootup_pending = false;
