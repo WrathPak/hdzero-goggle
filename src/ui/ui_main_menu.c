@@ -36,6 +36,7 @@
 #include "ui/page_sleep.h"
 #include "ui/page_source.h"
 #include "ui/page_storage.h"
+#include "ui/page_dvr_tools.h"
 #include "ui/page_version.h"
 #include "ui/page_wifi.h"
 #include "ui/ui_image_setting.h"
@@ -60,7 +61,7 @@ static void key_hint_create(void);
  * To contain all menu pages.
  */
 
-#define PAGE_PACK_MAX_NUM 20
+#define PAGE_PACK_MAX_NUM 24
 
 static page_pack_t *page_packs[PAGE_PACK_MAX_NUM];
 static lv_obj_t *sidebar_entries[PAGE_PACK_MAX_NUM]; // entry per page_packs index
@@ -532,6 +533,7 @@ void main_menu_init(void) {
     main_menu_add_page(&pp_record, GROUP_RECORDING, LV_SYMBOL_VIDEO);
     main_menu_add_page(&pp_playback, GROUP_RECORDING, LV_SYMBOL_PLAY);
     main_menu_add_page(&pp_storage, GROUP_RECORDING, LV_SYMBOL_SD_CARD);
+    main_menu_add_page(&pp_dvr_tools, GROUP_RECORDING, LV_SYMBOL_IMAGE);
     main_menu_add_page(&pp_audio, GROUP_RECORDING, LV_SYMBOL_VOLUME_MAX);
     if (g_setting.has_all_features) {
         main_menu_add_page(&pp_elrs, GROUP_NETWORK, LV_SYMBOL_BLUETOOTH);

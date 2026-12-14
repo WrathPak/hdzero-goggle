@@ -16,6 +16,7 @@
 
 #include "avshare.h"
 #include "confparser.h"
+#include "overlay.h"
 #include "disk.h"
 #include "ffpack.h"
 #include "gogglemsg.h"
@@ -286,6 +287,7 @@ void record_stop(RecordContext_t *recCtx, bool fileError) {
         ai2aenc_stop(recCtx->aa, !aoplay);
     }
 
+    overlay_detach();
     vi2venc_stop(recCtx->vv, !record_isGoing(recCtx->vvLive));
 
     pthread_mutex_lock(&recCtx->mutex);
@@ -345,6 +347,7 @@ int record_start(RecordContext_t *recCtx) {
     if (ret != 0) {
         goto failed;
     }
+    overlay_attach(recCtx->vv->veChn, veParams.width, veParams.height);
 
     if (recCtx->params.enableAudio) {
         ret = ai2aenc_prepare(recCtx->aa, &aiParams, &aeParams);

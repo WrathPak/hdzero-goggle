@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Lumen DVR</title>
+<style>
+:root{--bg:#0b0b0f;--card:#1c1c22;--line:#2c2c34;--text:#f2f2f7;--dim:#8e8e96;--accent:#0a84ff;--red:#ff453a;--gold:#ffd60a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:2;background:rgba(11,11,15,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:28px;margin:0 0 2px;letter-spacing:-.02em}
+#sd{color:var(--dim);font-size:14px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin:10px 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;border:0;border-radius:10px;padding:8px;background:var(--card);color:var(--dim);font:inherit;font-size:14px}
+.tabs button.on{background:var(--accent);color:#fff}
+main{padding:12px 12px 40px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.clip{background:var(--card);border-radius:16px;overflow:hidden}
+.thumb{aspect-ratio:16/9;background:#000 center/cover no-repeat;position:relative}
+.thumb b{position:absolute;top:8px;left:8px;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6)}
+.thumb b.rec{background:var(--red)}
+.thumb b.star{left:auto;right:8px;color:var(--gold)}
+.info{padding:10px 12px}
+.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{color:var(--dim);font-size:13px}
+.actions{display:flex;gap:8px;padding:0 12px 12px}
+.actions a,.actions button{flex:1;text-align:center;text-decoration:none;border:0;border-radius:10px;padding:9px 0;font:inherit;font-size:15px;font-weight:600;background:var(--line);color:var(--text)}
+.actions a.dl{background:var(--accent);color:#fff}
+.actions button.del{flex:0 0 70px;color:var(--red)}
+.actions button:disabled{opacity:.35}
+.empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:60px 20px}
+footer{color:var(--dim);font-size:12px;text-align:center;padding:0 20px 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lumen DVR</h1>
+  <div id="sd">Loading…</div>
+  <div class="bar"><i id="used" style="width:0"></i></div>
+  <div class="tabs">
+    <button data-f="all" class="on">All</button>
+    <button data-f="marked">Starred</button>
+    <button data-f="today">Today</button>
+  </div>
+</header>
+<main id="list"></main>
+<footer>On iPhone, Download saves to Files; from there, Share → Save Video puts it in Photos.<br>TS clips download fine but most phone browsers can't play them; MP4 clips play here.</footer>
+<script>
+const list=document.getElementById('list');let clips=[],rec='',filter='all';
+const gb=b=>(b/1e9).toFixed(1)+' GB';
+const mb=b=>b>=1e9?gb(b):(b/1e6).toFixed(0)+' MB';
+function when(t){const d=new Date(t*1000);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function shown(){const day=new Date().toDateString();return clips.filter(c=>filter=='all'||(filter=='marked'&&(c.star||c.fav))||(filter=='today'&&new Date(c.t*1000).toDateString()==day))}
+function render(){
+  list.replaceChildren();const items=shown();
+  if(!items.length){list.append(el('div','empty',clips.length?'No clips match.':'No clips on the SD card yet.'));return}
+  for(const c of items){
+    const card=el('div','clip'),th=el('div','thumb');
+    if(c.thumb)th.style.backgroundImage='url("movies/'+c.n.replace(/\.[^.]+$/,'')+'.jpg")';
+    if(c.n==rec)th.append(el('b','rec','Recording'));
+    if(c.star||c.fav)th.append(el('b','star','★'));
+    const info=el('div','info');info.append(el('div','name',c.n),el('div','meta',when(c.t)+' · '+mb(c.s)));
+    const act=el('div','actions');
+    const play=el('a','', 'Play');play.href='movies/'+c.n;play.target='_blank';
+    const dl=el('a','dl','Download');dl.href='movies/'+c.n;dl.download=c.n;
+    const del=el('button','del','Delete');del.disabled=c.n==rec;del.onclick=()=>remove(c);
+    act.append(play,dl,del);card.append(th,info,act);list.append(card)
+  }
+}
+async function load(){
+  try{const r=await fetch('cgi-bin/clips',{cache:'no-store'});const j=await r.json();
+    clips=j.clips;rec=j.recording;
+    document.getElementById('sd').textContent=clips.length+' clips · '+gb(j.free)+' free of '+gb(j.total);
+    document.getElementById('used').style.width=(j.total?100*(1-j.free/j.total):0)+'%';render()
+  }catch(e){document.getElementById('sd').textContent='Cannot reach the goggles. Check Wi-Fi and reload.'}
+}
+async function remove(c){
+  if(!confirm('Delete '+c.n+'? This cannot be undone.'))return;
+  const r=await fetch('cgi-bin/clips?del='+encodeURIComponent(c.n),{method:'POST'});const j=await r.json();
+  if(!j.ok)alert('Could not delete: '+j.error);load()
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));filter=b.dataset.f;render()});
+load();setInterval(load,15000);
+</script>
+</body>
+</html>

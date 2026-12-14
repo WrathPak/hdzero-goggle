@@ -81,6 +81,10 @@ const setting_t g_setting_defaults = {
         .vbr_max_qp = VBR_MAX_QP_RECOMMENDED,
         .stop_delay_seconds = 0,
         .rolling = false,
+        .logo = "",
+        .logo_corner = 3, // bottom right
+        .logo_size = 1,   // medium
+        .web = true,
     },
     .image = {
 #if defined(HDZGOGGLE) || defined(HDZGOGGLE2)
@@ -596,6 +600,14 @@ void settings_load(void) {
     if (g_setting.record.stop_delay_seconds > 30)
         g_setting.record.stop_delay_seconds = 30;
     g_setting.record.rolling = settings_get_bool("record", "rolling", g_setting_defaults.record.rolling);
+    ini_gets("record", "logo", g_setting_defaults.record.logo, g_setting.record.logo, sizeof(g_setting.record.logo), SETTING_INI);
+    g_setting.record.logo_corner = ini_getl("record", "logo_corner", g_setting_defaults.record.logo_corner, SETTING_INI);
+    if (g_setting.record.logo_corner > 3)
+        g_setting.record.logo_corner = g_setting_defaults.record.logo_corner;
+    g_setting.record.logo_size = ini_getl("record", "logo_size", g_setting_defaults.record.logo_size, SETTING_INI);
+    if (g_setting.record.logo_size > 2)
+        g_setting.record.logo_size = g_setting_defaults.record.logo_size;
+    g_setting.record.web = settings_get_bool("record", "web", g_setting_defaults.record.web);
 
     // image
     g_setting.image.oled = ini_getl("image", "oled", g_setting_defaults.image.oled, SETTING_INI);

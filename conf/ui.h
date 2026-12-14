@@ -130,6 +130,7 @@ extern "C" {
 #define UI_POWER_ROWS                     60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_COLS                    THEME_ROW_PAD_X, 200, 200, 160, 120, 120, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_ROWS                    60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
+#define UI_DVRTOOLS_COLS                  THEME_ROW_PAD_X, 190, 150, 140, 140, 150, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_COLS                     THEME_ROW_PAD_X, 200, 200, 160, 120, 120, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_ROWS                     50, 50, 50, 50, 50, 50, 50, 50, 50, 50, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_TEST_BUTTON_WIDTH        122
@@ -287,6 +288,7 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 #define UI_POWER_ROWS                     40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_COLS                    THEME_ROW_PAD_X, 132, 132, 106, 80, 80, LV_GRID_TEMPLATE_LAST
 #define UI_RECORD_ROWS                    40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, LV_GRID_TEMPLATE_LAST
+#define UI_DVRTOOLS_COLS                  THEME_ROW_PAD_X, 126, 100, 94, 94, 100, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_COLS                     THEME_ROW_PAD_X, 132, 132, 106, 80, 80, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_ROWS                     36, 36, 36, 36, 36, 36, 36, 36, 36, 36, LV_GRID_TEMPLATE_LAST
 #define UI_AUDIO_TEST_BUTTON_WIDTH        84
