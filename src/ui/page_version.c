@@ -25,6 +25,7 @@
 #include "driver/i2c.h"
 #include "driver/uart.h"
 #include "lang/language.h"
+#include "ui/ui_theme.h"
 #include "ui/page_common.h"
 #include "ui/ui_main_menu.h"
 #include "ui/ui_style.h"
@@ -135,7 +136,8 @@ static fw_select_t *fw_select_current = &fw_select_vtx;
 
 static bool is_need_update_progress = false;
 static bool reboot_flag = false;
-static lv_obj_t *cur_ver_label;
+static lv_obj_t *cur_ver_label;    // version card: firmware name and version
+static lv_obj_t *cur_ver_detail;   // version card: receiver and video chip versions
 static int reset_all_settings_confirm = CONFIRMATION_UNCONFIRMED;
 static atomic_bool autoscan_filesystem = true; // was ATOMIC_VAR_INIT(true) — macro removed in C23 / modern GCC
 
@@ -411,6 +413,8 @@ int generate_current_version(sys_version_t *sys_ver) {
     } else {
         snprintf(display_app_version, sizeof(display_app_version), "%s", app_version);
     }
+
+    snprintf(sys_ver->display, CURRENT_VER_MAX, "%s", display_app_version);
 
     LOGI("app: %s rx0: %u rx1: %u va: %u",
          display_app_version,
@@ -718,7 +722,7 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_add_style(section, &style_submenu, LV_PART_MAIN);
     lv_obj_set_size(section, UI_PAGE_VIEW_SIZE);
 
-    snprintf(buf, sizeof(buf), "%s:", _lang("Firmware"));
+    snprintf(buf, sizeof(buf), "%s:", _lang("Software Update"));
     create_text(NULL, section, false, buf, LV_MENU_ITEM_BUILDER_VARIANT_2);
 
     lv_obj_t *cont = lv_obj_create(section);
@@ -732,7 +736,47 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     lv_obj_set_style_grid_row_dsc_array(cont, row_dsc, 0);
 
     create_select_item(arr, cont);
-    cur_ver_label = create_label_item(cont, _lang("Current Version"), 1, ROW_CUR_VERSION, 3);
+    // Version card in the first row: an icon tile, the firmware name and
+    // version, and the receiver/video chip versions under it.
+    {
+        lv_obj_t *card = lv_obj_create(cont);
+        lv_obj_remove_style_all(card);
+        lv_obj_set_size(card, LV_PCT(100), LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(card, THEME_ROW_PAD_X, 0);
+        lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_grid_cell(card, LV_GRID_ALIGN_STRETCH, 1, 5, LV_GRID_ALIGN_CENTER, ROW_CUR_VERSION, 1);
+
+        lv_obj_t *tile = lv_obj_create(card);
+        lv_obj_remove_style_all(tile);
+        lv_obj_set_size(tile, THEME_TILE * 2, THEME_TILE * 2);
+        lv_obj_set_style_radius(tile, THEME_TILE_RADIUS * 2, 0);
+        lv_obj_set_style_bg_color(tile, THEME_ACCENT, 0);
+        lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+        lv_obj_t *glyph = lv_label_create(tile);
+        lv_label_set_text(glyph, LV_SYMBOL_DOWNLOAD);
+        lv_obj_set_style_text_font(glyph, THEME_TILE > 30 ? &lv_font_montserrat_36 : &lv_font_montserrat_24, 0);
+        lv_obj_set_style_text_color(glyph, THEME_WHITE, 0);
+        lv_obj_center(glyph);
+
+        lv_obj_t *text = lv_obj_create(card);
+        lv_obj_remove_style_all(text);
+        lv_obj_set_size(text, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(text, 2, 0);
+
+        cur_ver_label = lv_label_create(text);
+        lv_label_set_text(cur_ver_label, FIRMWARE_NAME);
+        lv_obj_set_style_text_font(cur_ver_label, THEME_FONT_HEADLINE, 0);
+        lv_obj_set_style_text_color(cur_ver_label, THEME_WHITE, 0);
+
+        cur_ver_detail = lv_label_create(text);
+        lv_label_set_text(cur_ver_detail, "");
+        lv_obj_set_style_text_font(cur_ver_detail, THEME_FONT_CAPTION, 0);
+        lv_obj_set_style_text_color(cur_ver_detail, THEME_WHITE, 0);
+        lv_obj_set_style_text_opa(cur_ver_detail, THEME_TEXT_SECONDARY, 0);
+    }
 
     btn_reset_all_settings = create_label_item(cont, _lang("Reset all settings"), 1, ROW_RESET_ALL_SETTINGS, 2);
 
@@ -766,6 +810,18 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     snprintf(buf, sizeof(buf), "< %s", _lang("Back"));
     create_label_item(cont, buf, 1, ROW_BACK, 1);
 
+    // How to install an update, under the rows.
+    {
+        lv_obj_t *note = lv_label_create(cont);
+        lv_label_set_text(note, _lang("To update, copy a firmware .bin file to the SD card, then choose Update Goggle."));
+        lv_obj_set_style_text_font(note, THEME_FONT_CAPTION, 0);
+        lv_obj_set_style_text_color(note, THEME_WHITE, 0);
+        lv_obj_set_style_text_opa(note, THEME_TEXT_TERTIARY, 0);
+        lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(note, LV_PCT(100));
+        lv_obj_set_grid_cell(note, LV_GRID_ALIGN_STRETCH, 1, 5, LV_GRID_ALIGN_CENTER, ROW_COUNT + 1, 1);
+    }
+
     snprintf(buf, sizeof(buf), "%s.\n%s.",
              _lang("Goggle update completed successfully"),
              _lang("Please repower goggle now"));
@@ -782,7 +838,8 @@ static lv_obj_t *page_version_create(lv_obj_t *parent, panel_arr_t *arr) {
     page_version_fw_select_create(_lang("Goggle"), &fw_select_goggle, flash_goggle);
     page_version_fw_select_create("VTX", &fw_select_vtx, flash_vtx);
 
-    snprintf(page_name, sizeof(page_name), "%s", _lang("Firmware"));
+    // The sidebar is narrow; the page title spells it out.
+    snprintf(page_name, sizeof(page_name), "%s", _lang("Updates"));
     pp_version.name = page_name;
     pp_version.p_arr.max = ROW_COUNT;
 
@@ -975,9 +1032,14 @@ void update_current_version() {
     static bool bInit = true;
     if (bInit) {
         sys_version_t sys_version;
-        generate_current_version(&sys_version);
-        snprintf(buf, sizeof(buf), "%s %s", _lang("Current Version"), sys_version.current);
-        lv_label_set_text(cur_ver_label, buf);
+        if (generate_current_version(&sys_version) == 0) {
+            lv_label_set_text(cur_ver_label, sys_version.display);
+            snprintf(buf, sizeof(buf), "%s %u  \xC2\xB7  %s %u",
+                     _lang("Receiver"), sys_version.rx0, _lang("Video"), sys_version.va);
+            lv_label_set_text(cur_ver_detail, buf);
+        } else {
+            lv_label_set_text(cur_ver_detail, _lang("Version details unavailable"));
+        }
         bInit = false;
     }
 }

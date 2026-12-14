@@ -20,6 +20,7 @@ typedef struct {
     uint8_t app_patch;
     char commit[COMMIT_VER_MAX];
     char current[CURRENT_VER_MAX];
+    char display[CURRENT_VER_MAX]; // "Lumen 1.0.0 (b60dcc6)"
 } sys_version_t;
 
 extern page_pack_t pp_version;

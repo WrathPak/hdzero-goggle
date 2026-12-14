@@ -143,7 +143,7 @@ extern "C" {
 #define UI_STORAGE_COLS                   THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_STORAGE_ROWS                   60, 60, 60, 60, 60, 60, 60, 40, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_COLS                   THEME_ROW_PAD_X, 160, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
-#define UI_VERSION_ROWS                   60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
+#define UI_VERSION_ROWS                   112, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_ANALOG_RSSI_COLS               THEME_ROW_PAD_X, 160, 160, 160, 160, 160, LV_GRID_TEMPLATE_LAST
 #define UI_ANALOG_RSSI_ROWS               60, 60, 60, 60, 60, 60, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_FIRMWARE_MIN_SIZE      600
@@ -302,7 +302,7 @@ static inline int UI_STATUS_BAR_LABEL_WIDTH() {
 // col 1+ widened so the full version string ("app: ... rx0: .. rx1: .. va: ...",
 // 630px at the normal text font) stays inside the stretched selection bar
 #define UI_VERSION_COLS                   THEME_ROW_PAD_X, 130, 130, 130, 130, 130, LV_GRID_TEMPLATE_LAST
-#define UI_VERSION_ROWS                   40, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
+#define UI_VERSION_ROWS                   76, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
 #define UI_ANALOG_RSSI_COLS               THEME_ROW_PAD_X, 106, 106, 106, 106, 106, LV_GRID_TEMPLATE_LAST
 #define UI_ANALOG_RSSI_ROWS               40, 40, 40, 40, 40, 40, 40, 26, LV_GRID_TEMPLATE_LAST
 #define UI_VERSION_FIRMWARE_MIN_SIZE      600
