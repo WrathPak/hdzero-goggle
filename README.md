@@ -2,55 +2,76 @@
 
 My own firmware for HDZero goggles.
 
-I fly a BoxPro, and I wanted more out of it. The best goggle features I'd seen were kept for donors only, so I built my own take on those ideas, then kept going: a phone page that runs the goggles, a live spotter view, a spectrum scanner, flight stats, quad profiles and a cleaner menu.
+I fly a BoxPro, and I wanted more out of it. The best goggle features I'd seen were kept for donors only, so I built my own take on those ideas, then kept going: a new menu, a spectrum scanner, better recording, flight stats, updates straight from GitHub, and a phone app with a live spotter view.
 
 Everything here is free.
 
-<p>
-  <img src="docs/img/phone_live.png" width="240" alt="Phone page: channel, quads and recent channels">
-  <img src="docs/img/phone_spotter.png" width="240" alt="Spotter view: the goggles' picture on a phone">
-  <img src="docs/img/phone_spectrum.png" width="240" alt="Spectrum on the phone">
-</p>
+<img src="docs/img/goggle_menu.png" width="860" alt="The Lumen menu on the goggles">
 
-## What it does
+## In the goggles
 
-### From your phone
+### A new menu
+
+- Rounded panel with a sidebar grouped into six sections: Video Link, Display, Recording, Network, Power and General.
+- Inter font, a tighter layout and room for longer pages on the 1080p panel.
+- Switches for on/off options, smooth highlights and page changes.
+- Dial hints along the bottom, so you always know what scroll, press and hold do.
+- A slim status bar with the video link, ELRS, Wi-Fi and a battery symbol.
+- Your own wallpaper behind the menu and your own startup logo, read from the SD card.
+
+### Finding a clear channel
+
+- **Spectrum page.** Sweeps 5300–5950 MHz with the analog receiver and shows every video transmitter nearby, HDZero or analog. It lists the clearest race channels and which ones are in use, with peak hold.
+- **Recent channel.** Bind it to a goggle button and it flips back through the last channels you flew.
+
+<img src="docs/img/goggle_spectrum.png" width="860" alt="Spectrum page on the goggles">
+
+### Recording
+
+- **MP4s that survive a power cut.** Unplug the battery mid-flight and the clip still plays.
+- **Clips named by date, time and channel**, so you can find a flight without opening ten files.
+- **Snapshot.** Bind it to a button to save a still picture from the live video.
+- **Stops by itself.** A recording you started yourself stops when the video is gone.
+- **Pilot logo.** Burn your logo into a corner of the recordings, never into what you see.
+- **DVR Tools page.** Logo corner and size, phone access, delete unstarred clips, SD card time left, and your latest flights of the day.
+- A faster clip list in Playback.
+
+<img src="docs/img/goggle_dvrtools.png" width="860" alt="DVR Tools on the goggles">
+
+### On screen
+
+- **Flight timer** on the OSD, running while you record.
+- **Battery time left** next to the goggles' voltage.
+
+### Wi-Fi and updates
+
+- **Get from GitHub.** On the Updates page, it downloads the newest Lumen release to the SD card. Then choose Update Goggle.
+- Wi-Fi comes up about 25 seconds after power-on, and the goggles answer at **lumen.local**.
+- Backup Wi-Fi networks and SSH keys are read from the SD card.
+- An option to turn Wi-Fi off while you record.
+
+<img src="docs/img/goggle_updates.png" width="860" alt="Updates page on the goggles">
+
+### Fixes
+
+- The ELRS backpack reader no longer eats a whole CPU core for as long as the backpack is on.
+
+## On your phone
 
 Join the goggles to your Wi-Fi (or theirs) and open **lumen.local**. Add it to your home screen and it works like an app.
 
-- **Spotter view.** Your buddy watches what you see, live, on their phone. Tap the video for full screen.
-- **Channels.** Pick HDZero or analog channels with one tap, and jump back to the last few you flew.
-- **Quad profiles.** Save a quad's channel, OSD, audio and logo, then switch the whole setup with one tap.
-- **Spectrum.** See which channels are busy and which are clear, and tap a clear one to switch. On analog it shows your channel's signal live and sweeps the band when you ask.
-- **Record.** Start and stop recording, and see the goggles' battery, time left and temperature.
-- **Clips.** Watch, star, download and delete clips, and clear out the short crash clips.
-- **Stats.** Flights today, this week and all time, per quad, with a signal report for each flight.
-- **Settings.** Recording, pilot logo, fans, battery warning, picture presets for sun, overcast or dusk, and a drag-and-drop OSD layout.
-- **Clock.** The goggles take the phone's time, so clips get the right date.
-- **Updates.** The page tells you when a new Lumen release is out.
-
-<img src="docs/img/phone_stats.png" width="240" alt="Flight stats on the phone">
-
-### On the goggles
-
-- **A cleaner menu.** Grouped sidebar, Inter font, switches for on/off options, dial hints, and your own wallpaper and startup logo from the SD card.
-- **Spectrum page.** A live sweep of 5300–5950 MHz with the clearest race channels and what's in use.
-- **DVR Tools.** Burn your pilot logo into recordings (never into what you see), turn the phone page on or off, delete unstarred clips, and see today's latest flights.
-- **Flight timer** on the OSD, and **battery time left** next to the voltage.
-- **Still pictures** from the live video.
-- **Clips named by date, time and channel**, MP4 recordings that survive a power cut, and an option to stop recording when the video drops.
-- **Updates from GitHub.** Get from GitHub on the Updates page downloads the newest release to the SD card.
-- **Wi-Fi.** Joins backup networks listed on the SD card and comes up within about 25 seconds of power-on. It can also turn itself off while you record.
+- **Spotter view.** Your buddy watches what you see, live.
+- **Channels and quad profiles.** One tap to change channel, or to switch a whole quad's setup.
+- **Spectrum.** Busy and clear channels, and on analog your channel's signal live.
+- **Clips and stats.** Watch and download clips, clear out short crash clips, and see flights per day, week and quad with a signal report for each.
+- **Settings.** Recording, fans, battery warning, picture presets and a drag-and-drop OSD layout. The goggles also take the phone's clock.
 
 <p>
-  <img src="docs/img/goggle_spectrum.png" width="420" alt="Spectrum page on the goggles">
-  <img src="docs/img/goggle_dvrtools.png" width="420" alt="DVR Tools on the goggles">
+  <img src="docs/img/phone_live.png" width="200" alt="Phone page: channel, quads and recent channels">
+  <img src="docs/img/phone_spotter.png" width="200" alt="Spotter view: the goggles' picture on a phone">
+  <img src="docs/img/phone_spectrum.png" width="200" alt="Spectrum on the phone">
+  <img src="docs/img/phone_stats.png" width="200" alt="Flight stats on the phone">
 </p>
-
-### Under the hood
-
-- Fixed an old bug where the ELRS backpack reader ate a whole CPU core for as long as the backpack was on.
-- Faster clip list, faster boot to Wi-Fi, and a phone page that stays connected.
 
 ## Goggles
 
@@ -67,8 +88,6 @@ Join the goggles to your Wi-Fi (or theirs) and open **lumen.local**. Add it to y
 3. On the goggles, open **Updates** and choose **Update Goggle**.
 
 Already on Lumen? Turn on Wi-Fi with internet (a phone hotspot works), open **Updates**, choose **Get from GitHub**, then **Update Goggle**.
-
-<img src="docs/img/goggle_updates.png" width="420" alt="Updates page on the goggles">
 
 ## Thanks
 
