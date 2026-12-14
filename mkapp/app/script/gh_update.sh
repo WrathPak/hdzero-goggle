@@ -6,7 +6,7 @@
 #   gh_update.sh download <prefix>   fetch it to the SD card (check first)
 #
 # Progress and results go to $DIR/status as key=value lines for the UI.
-# The repository is WrathPak/hdzero-goggle unless the first owner/name line of
+# The repository is WrathPak/lumen unless the first owner/name line of
 # lumen/update.txt on the SD card names another.
 
 APP=${LUMEN_APP:-/mnt/app}
@@ -14,7 +14,7 @@ SD=${LUMEN_SD:-/mnt/extsd}
 DIR=${LUMEN_UPDATE_DIR:-/tmp/lumen_update}
 CURL=${LUMEN_CURL:-curl}
 CA=${LUMEN_CA:-$APP/script/github-ca.pem}
-REPO=WrathPak/hdzero-goggle
+REPO=WrathPak/lumen
 
 cmd=$1
 prefix=$2

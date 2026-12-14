@@ -1,7 +1,7 @@
 #!/bin/sh
 # Live test of mkapp/app/script/gh_update.sh with the goggles' own curl and
 # busybox under qemu-arm, against a real GitHub release (network needed).
-#   REPO=LVTY-AI/hdzero-goggle sh test_gh_update.sh [download]
+#   REPO=WrathPak/lumen sh test_gh_update.sh [download]
 set -e
 cd "$(dirname "$0")"
 REPO_DIR=$(cd ../.. && pwd)
@@ -21,7 +21,7 @@ printf '#!/bin/sh\nexec env QEMU_LD_PREFIX=%s qemu-arm -E LD_LIBRARY_PATH=%s %s 
     "$ROOTFS" "$LIBS" "$APP/services/tinycurl/curl" > "$W/bin/curl"
 chmod +x "$W/bin/"*
 
-echo "${REPO:-LVTY-AI/hdzero-goggle}" > "$W/sd/lumen/update.txt"
+echo "${REPO:-WrathPak/lumen}" > "$W/sd/lumen/update.txt"
 run() {
     PATH=$W/bin:$PATH LUMEN_APP=$APP LUMEN_SD=$W/sd LUMEN_UPDATE_DIR=$W/upd \
         QEMU_LD_PREFIX=$ROOTFS qemu-arm "$BB" sh "$APP/script/gh_update.sh" "$@" || true

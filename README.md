@@ -2,9 +2,9 @@
 
 My own firmware for HDZero goggles.
 
-I fly a BoxPro, and I wanted more out of it. Ripples' firmware is great, but some of its best ideas were kept for donors only. So I built my own take on those ideas, then kept going: a phone page that runs the goggles, a live spotter view, a spectrum scanner, flight stats, quad profiles and a cleaner menu.
+I fly a BoxPro, and I wanted more out of it. The best goggle features I'd seen were kept for donors only, so I built my own take on those ideas, then kept going: a phone page that runs the goggles, a live spotter view, a spectrum scanner, flight stats, quad profiles and a cleaner menu.
 
-Lumen is built on [Ripples' firmware](https://github.com/LVTY-AI/hdzero-goggle), which is built on the official [HDZero goggle firmware](https://github.com/hd-zero/hdzero-goggle). Everything here is free.
+Everything here is free.
 
 <p>
   <img src="docs/img/phone_live.png" width="240" alt="Phone page: channel, quads and recent channels">
@@ -62,7 +62,7 @@ Join the goggles to your Wi-Fi (or theirs) and open **lumen.local**. Add it to y
 
 ## Install
 
-1. Download the `.bin` for your goggles from [Releases](https://github.com/WrathPak/hdzero-goggle/releases).
+1. Download the `.bin` for your goggles from [Releases](https://github.com/WrathPak/lumen/releases).
 2. Copy it to the root of the SD card.
 3. On the goggles, open **Updates** and choose **Update Goggle**.
 
@@ -72,4 +72,4 @@ Already on Lumen? Turn on Wi-Fi with internet (a phone hotspot works), open **Up
 
 ## Thanks
 
-Thanks to the HDZero team and everyone who has worked on the goggle firmware, and to Ripples for the firmware Lumen grew out of. MIT licensed, see [LICENSE](LICENSE).
+Lumen is built on the open-source [HDZero goggle firmware](https://github.com/hd-zero/hdzero-goggle). Thanks to the HDZero team and everyone who has worked on it. MIT licensed, see [LICENSE](LICENSE).
