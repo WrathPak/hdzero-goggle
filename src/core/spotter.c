@@ -177,15 +177,21 @@ static void stream(int fd, int listen_fd) {
         }
         usleep(4000);
         if (++idle % 12 == 0) {
-            // Every ~50 ms with nothing: catch up if the writer is elsewhere
-            // in the ring (as after it dropped frames), see if the phone
-            // left, and let a new phone take over.
-            for (int i = 1; i < RING_COUNT; i++) {
-                int const j = (idx + i) % RING_COUNT;
-                if (head[j].wflag == 0) {
-                    idx = j;
-                    a.open = false;
-                    break;
+            // Every ~50 ms with nothing: see if the phone left, let a new
+            // phone take over, and catch up if the writer started over
+            // elsewhere (it goes back to slot 0 when the live encoder
+            // restarts). The writer fills slots strictly in order, so unread
+            // ones form a single run; go to its start. Look at our own slot
+            // again first: it may have filled while we slept, and skipping
+            // it would leave it unread, so the writer would stall on it.
+            if (head[idx].wflag != 0) {
+                for (int i = 1; i < RING_COUNT; i++) {
+                    int const j = (idx + i) % RING_COUNT;
+                    if (head[j].wflag == 0 && head[(j + RING_COUNT - 1) % RING_COUNT].wflag != 0) {
+                        idx = j;
+                        a.open = false;
+                        break;
+                    }
                 }
             }
             struct pollfd p[2] = {{fd, POLLIN, 0}, {listen_fd, POLLIN, 0}};
