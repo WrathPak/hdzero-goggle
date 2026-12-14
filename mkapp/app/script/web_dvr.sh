@@ -34,7 +34,9 @@ start)
     if [ -x "$CIVETWEB" ]; then
         "$CIVETWEB" -document_root "$ROOT" -listening_ports "$PORT" \
             -cgi_pattern '**/cgi-bin/**' -cgi_interpreter /bin/sh \
-            -enable_directory_listing no </dev/null >/dev/null 2>&1 &
+            -enable_directory_listing no \
+            -enable_keep_alive yes -keep_alive_timeout_ms 5000 -tcp_nodelay 1 \
+            </dev/null >/dev/null 2>&1 &
     else
         "$BB" httpd -f -p "$PORT" -h "$ROOT" -c "$WWW/httpd.conf" </dev/null >/dev/null 2>&1 &
     fi
