@@ -90,6 +90,12 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .chgrid button.wait{background:var(--accent);animation:pulse .9s ease-in-out infinite alternate}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cardhead h3{margin:0;font-size:17px;font-weight:600}
+.osdbox{position:relative;aspect-ratio:16/9;background:linear-gradient(160deg,#1b2733,#0d1218);border-radius:var(--r);touch-action:none;margin-bottom:22px}
+.osdbox .frame43{position:absolute;top:0;bottom:0;left:12.5%;right:12.5%;border-left:1px dashed rgba(255,255,255,.18);border-right:1px dashed rgba(255,255,255,.18)}
+.osdbox b{position:absolute;font-size:10px;font-weight:600;padding:2px 5px;border-radius:5px;background:rgba(10,132,255,.85);color:#fff;white-space:nowrap;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.osdbox b.off{background:rgba(120,120,128,.45);color:rgba(255,255,255,.6);text-decoration:line-through}
+.osdbox b.drag{outline:2px solid #fff;z-index:2}
+.hint{font-size:13px;color:var(--dim);margin:0 4px 18px}
 .quads{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .quads span{font-size:13px;color:var(--dim);margin-right:2px}
 .quads button{border:0;border-radius:999px;padding:7px 14px;background:var(--control);font-weight:600;font-size:14px;-webkit-user-select:none;user-select:none}
@@ -261,6 +267,8 @@ body.away section{opacity:.35;pointer-events:none}
     <h1>Settings</h1>
     <h2 id="imgtitle">Image</h2><div class="list" id="s-image"></div>
     <h2>Recording</h2><div class="list" id="s-record"></div>
+    <h2>OSD layout</h2><div class="osdbox" id="osdbox"></div>
+    <p class="hint" id="osdhint">Drag an item to move it on the goggles. Double-tap to hide or show it.</p>
     <h2>Fans</h2><div class="list" id="s-fans"></div>
     <h2>Battery warning</h2><div class="list" id="s-power"></div>
     <h2>Clock</h2>
@@ -457,6 +465,7 @@ function renderSettings(){
     pick('Pilot logo',[['None',''],...r.logos.map(n=>[n.replace(/\.png$/i,''),n])],r.logo,v=>send('record.logo',v)),
     pick('Logo corner',[['Top left',0],['Top right',1],['Bottom left',2],['Bottom right',3]],r.logo_corner,v=>send('record.logo_corner',v)),
     item('Logo size',seg([['S',0],['M',1],['L',2]],r.logo_size,v=>send('record.logo_size',v))));
+  renderOsd(s.osd);
   const f=s.fans,fb=$('s-fans');
   fb.replaceChildren(sw('Automatic','fans.auto',f.auto),slider('Top fan','fans.top',f.top_min,f.top_max,f.top));
   if(f.has_side)fb.append(slider('Side fans','fans.side',2,9,f.side));
@@ -464,6 +473,26 @@ function renderSettings(){
   $('s-power').replaceChildren(
     slider('Warn below (per cell)','power.voltage',280,420,Math.round(p.voltage/10),v=>(v/100).toFixed(2)+' V',v=>v*10),
     pick('Alert',[['Beep',0],['On screen',1],['Beep and on screen',2],['Gradual',3]],p.warning_type,v=>send('power.warning_type',v)));
+}
+
+// OSD layout: the goggles' 1280x720 OSD frame, scaled to the box.
+const OSD_NAMES=['Fan','Latency','VTX temp','VRX temp','Low battery','Battery','Date','Time','Channel','DVR','VLQ','Ant 1','Ant 2','Ant 3','Ant 4','RSSI','Temp top','Temp left','Temp right','Timer'];
+function renderOsd(o){
+  const box=$('osdbox');if(!o){box.parentElement&&(box.hidden=true);return}
+  box.replaceChildren();if(!o.wide)box.append(el('div','frame43'));
+  for(const [id,x,y,show] of o.el){
+    const b=el('b',show?'':'off',OSD_NAMES[id]||('#'+id));
+    b.style.left=(x/12.8)+'%';b.style.top=(y/7.2)+'%';
+    let sx,sy,ox,oy,moved=false,last=0;
+    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);sx=e.clientX;sy=e.clientY;ox=x;oy=y;moved=false;b.classList.add('drag');hold=Date.now()+60000};
+    b.onpointermove=e=>{if(!b.classList.contains('drag'))return;const r=box.getBoundingClientRect();
+      const nx=Math.round(Math.min(1280,Math.max(0,ox+(e.clientX-sx)*1280/r.width))),ny=Math.round(Math.min(720,Math.max(0,oy+(e.clientY-sy)*720/r.height)));
+      if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>3)moved=true;
+      b.style.left=(nx/12.8)+'%';b.style.top=(ny/7.2)+'%';b.dataset.x=nx;b.dataset.y=ny};
+    b.onpointerup=b.onpointercancel=()=>{if(!b.classList.contains('drag'))return;b.classList.remove('drag');hold=0;
+      if(moved){send('osd.el',[id,b.dataset.x,b.dataset.y,show].join(':'));return}
+      const now=Date.now();if(now-last<400){send('osd.el',[id,x,y,show?0:1].join(':'));last=0}else last=now};
+    box.append(b)}
 }
 
 async function loadState(){

@@ -28,6 +28,7 @@
 #include "core/quad_profile.h"
 #include "core/recent_channels.h"
 #include "core/osd.h"
+#include "ui/ui_osd_element_pos.h"
 #include "core/scan_core.h"
 #include "core/settings.h"
 #include "driver/dm6302.h"
@@ -187,6 +188,22 @@ static int apply_locked(const char *key, const char *value, const char **msg) {
         snprintf(ini_key, sizeof(ini_key), "%scontrast", pre);
         ini_putl("image", ini_key, video->contrast, SETTING_INI);
         image_settings_apply(kind);
+    } else if (!strcmp(key, "osd.el")) {
+        // "<element>:<x>:<y>:<shown>" in the 1280x720 frame, for the OSD
+        // mode in use now (4:3 and 16:9 keep separate positions)
+        int id, x, y, show;
+        char extra;
+        if (sscanf(value, "%d:%d:%d:%d%c", &id, &x, &y, &show, &extra) != 4 || !osd_element_ini_name(id) ||
+            x < 0 || x > 1280 || y < 0 || y > 720 || show < 0 || show > 1)
+            return -1;
+        setting_osd_goggle_element_t *e = &g_setting.osd.element[id];
+        setting_osd_goggle_element_position_t *p =
+            g_setting.osd.embedded_mode == EMBEDDED_16x9 ? &e->position.mode_16_9 : &e->position.mode_4_3;
+        p->x = x;
+        p->y = y;
+        e->show = show;
+        settings_put_osd_element(e, (char *)osd_element_ini_name(id));
+        osd_update_element_positions();
     } else if (!strcmp(key, "image.auto_off")) {
         if (!parse_int(value, 0, 4, &v))
             return -1;
@@ -455,6 +472,19 @@ static void write_state(void) {
             fprintf(f, ",\"k\":\"hdz\",\"v\":\"%d.%d\"}", recent.item[i].band, recent.item[i].ch);
     }
     fprintf(f, "]");
+    // OSD element positions for the mode in use, to place from the phone
+    {
+        int ids[OSD_GOGGLE_NUM];
+        int const n = osd_element_menu_list(ids);
+        bool const wide = g_setting.osd.embedded_mode == EMBEDDED_16x9;
+        fprintf(f, ",\"osd\":{\"wide\":%d,\"el\":[", wide);
+        for (int i = 0; i < n; i++) {
+            const setting_osd_goggle_element_t *e = &g_setting.osd.element[ids[i]];
+            const setting_osd_goggle_element_position_t *p = wide ? &e->position.mode_16_9 : &e->position.mode_4_3;
+            fprintf(f, "%s[%d,%d,%d,%d]", i ? "," : "", ids[i], p->x, p->y, (int)e->show);
+        }
+        fprintf(f, "]}");
+    }
     // quad profiles and the one flying now
     quad_profile_t quads[QUAD_MAX];
     int const nq = quad_list(quads);

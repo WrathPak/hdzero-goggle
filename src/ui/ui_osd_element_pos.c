@@ -135,6 +135,23 @@ static osd_element_t osd_element_list[OSD_GOGGLE_NUM] = {
 // string used for the dropdown menu
 static char osd_elements_str[512];
 
+const char *osd_element_ini_name(int idx) {
+    return idx >= 0 && idx < OSD_GOGGLE_NUM ? osd_element_list[idx].name_settings : NULL;
+}
+
+int osd_element_menu_list(int out[OSD_GOGGLE_NUM]) {
+#if defined(HDZBOXPRO) || defined(HDZGOGGLE2)
+    int const max_element = OSD_GOGGLE_ANALOG_RSSI;
+#else
+    int const max_element = OSD_GOGGLE_ANT3;
+#endif
+    int n = 0;
+    for (int idx = 0; idx <= max_element; idx++)
+        out[n++] = idx;
+    out[n++] = OSD_GOGGLE_FLIGHT_TIMER;
+    return n;
+}
+
 // utility functions
 static setting_osd_goggle_element_t *get_osd_element_setting_entry(int element_idx);
 static void fill_osd_elements_str();
