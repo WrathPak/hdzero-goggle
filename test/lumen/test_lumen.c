@@ -11,6 +11,7 @@
 #include "ui/spectrum_calc.h"
 #include "core/flight_log.h"
 #include "record/rolling.h"
+#include "core/battery_eta.h"
 #include <time.h>
 
 #include <arpa/inet.h>
@@ -256,6 +257,38 @@ static void test_flights(void) {
     CHECK(signal_score(0xFF) == 0);
 }
 
+// Goggle battery time left from the cell voltage trend.
+static void test_battery_eta(void) {
+    battery_eta_t e;
+    battery_eta_reset(&e);
+    CHECK(battery_eta_minutes(&e, 3500) == -1); // nothing yet
+    // 4.00 V per cell falling 10 mV a minute, a sample every 15 s
+    for (int k = 0; k < 8; k++)
+        battery_eta_add(&e, k * 15, 4000 - k * 15 * 10 / 60);
+    CHECK(battery_eta_minutes(&e, 3500) == -1); // under 3 minutes of trend
+    for (int k = 8; k < 40; k++)
+        battery_eta_add(&e, k * 15, 4000 - k * 15 * 10 / 60);
+    // at 39 * 15 s the line is at 3902.5 mV: 40.25 minutes to 3500 mV
+    int const m = battery_eta_minutes(&e, 3500);
+    CHECK(m >= 39 && m <= 41);
+    // older samples roll off; still the same trend
+    for (int k = 40; k < 60; k++)
+        battery_eta_add(&e, k * 15, 4000 - k * 15 * 10 / 60);
+    CHECK(battery_eta_minutes(&e, 3500) >= 34 && battery_eta_minutes(&e, 3500) <= 36);
+    CHECK(battery_eta_minutes(&e, 3900) == 0); // already below the warning
+    // a fresh pack starts over
+    battery_eta_add(&e, 60 * 15, 4150);
+    CHECK(battery_eta_minutes(&e, 3500) == -1);
+    // flat voltage (a charger, or idle): unknown
+    battery_eta_reset(&e);
+    for (int k = 0; k < 40; k++)
+        battery_eta_add(&e, k * 15, 3900 + (k % 2));
+    CHECK(battery_eta_minutes(&e, 3500) == -1);
+    // readings of 0 (no battery reading yet) are ignored
+    battery_eta_add(&e, 1000, 0);
+    CHECK(e.count == 40);
+}
+
 // Loop recording only ever deletes names the recorder makes.
 static void test_rolling_names(void) {
     CHECK(rolling_is_candidate("hdz_0014.mp4"));
@@ -274,6 +307,7 @@ static void test_rolling_names(void) {
 
 int main(void) {
     test_rolling_names();
+    test_battery_eta();
     test_flights();
     test_spectrum();
     test_mdns();

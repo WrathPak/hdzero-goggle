@@ -36,7 +36,9 @@ void battery_update();
 bool battery_is_low();
 battery_warn_level_t battery_warn_level(void);
 int battery_get_millivolts(bool per_cell);
+// "4S 15.60V" plus the time left when known (" 42m", " 1h05").
 void battery_get_voltage_str(char *buf);
+void battery_get_voltage_str_plain(char *buf);
 
 #ifdef __cplusplus
 }

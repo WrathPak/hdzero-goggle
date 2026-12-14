@@ -1,5 +1,9 @@
 #include "battery.h"
 
+#include <string.h>
+
+#include "core/battery_eta.h"
+
 #include "core/settings.h"
 #include "driver/mcp3021.h"
 #include "ui/page_common.h"
@@ -84,7 +88,19 @@ int battery_get_millivolts(bool per_cell) {
     return g_battery.voltage + g_battery.offset;
 }
 
+static void append_eta(char *buf) {
+    int const m = battery_eta_get();
+    if (m >= 0)
+        sprintf(buf + strlen(buf), m >= 60 ? " %dh%02d" : " %dm", m >= 60 ? m / 60 : m, m % 60);
+}
+
 void battery_get_voltage_str(char *buf) {
+    battery_get_voltage_str_plain(buf);
+    append_eta(buf);
+}
+
+// The voltage alone, without the time-left estimate.
+void battery_get_voltage_str_plain(char *buf) {
     switch (g_setting.power.osd_display_mode) {
 
     default:

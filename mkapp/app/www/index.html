@@ -90,6 +90,8 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin:22px 4px 8px;letter-sp
 .chgrid button.wait{background:var(--accent);animation:pulse .9s ease-in-out infinite alternate}
 .cardhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cardhead h3{margin:0;font-size:17px;font-weight:600}
+.vitals{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.vitals .warn{color:var(--gold)}.vitals .crit{color:var(--red)}
 #specsvg{width:100%;height:150px;display:block;margin-top:14px}
 .specnote{font-size:13px;color:var(--dim);margin-top:8px}
 .clearch{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -195,6 +197,7 @@ body.away section{opacity:.35;pointer-events:none}
       <div class="tagline"><span class="pill" id="srcpill">—</span><span class="live" id="live"><i></i><span>…</span></span></div>
       <div class="bigch" id="bigch"><b id="chname">—</b><span id="chfreq"></span></div>
       <div class="recnote" id="recnote"></div>
+      <div class="vitals" id="vitals"></div>
       <button class="snapbtn" id="snapbtn" aria-label="Save a still picture" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
       <button class="recbtn" id="recbtn" aria-label="Record" disabled><i></i></button>
     </div>
@@ -355,6 +358,12 @@ function renderLive(){
   $('chname').textContent=pending?pending.label:(s.channel||'—');
   $('chfreq').textContent=pending?pending.f+' MHz':s.freq?s.freq+' MHz':'';
   $('recnote').textContent=pending?'Switching…':s.auto_detect?'Auto Detect on':'';
+  // goggle battery, time left to the warning voltage, temperature
+  const vt=s.vitals,vb=$('vitals');vb.replaceChildren();
+  if(vt&&vt.mv>0){const cls=vt.cell_mv<=s.power.voltage?'crit':vt.eta>=0&&vt.eta<10?'warn':'';
+    const left=vt.eta>=0?' · '+(vt.eta>=60?Math.floor(vt.eta/60)+' h '+String(vt.eta%60).padStart(2,'0')+' min':vt.eta+' min')+' left':'';
+    vb.append(el('span',cls,'Goggles '+vt.cells+'S '+(vt.mv/1000).toFixed(2)+' V'+left))}
+  if(vt&&vt.temp>0)vb.append(el('span',vt.temp>=500?'warn':'',(vt.temp/10).toFixed(0)+' °C'));
   const rb=$('recbtn');rb.classList.toggle('on',!!s.recording);rb.disabled=!s.video;rb.setAttribute('aria-label',s.recording?'Stop recording':'Start recording');
   rb.onclick=()=>send('rec',s.recording?'stop':'start');
   // Stills come from the recording pipeline, so only while recording.

@@ -19,6 +19,9 @@
 #include "ui/page_wifi.h"
 #include "core/dvr_extras.h"
 #include "core/elrs.h"
+#include "core/battery.h"
+#include "driver/nct75.h"
+#include "core/battery_eta.h"
 #include "core/flight_log.h"
 #include "core/osd.h"
 #include "core/scan_core.h"
@@ -380,6 +383,11 @@ static void write_state(void) {
     fprintf(f, ",\"fans\":{\"auto\":%d,\"top\":%d,\"side\":%d,\"has_side\":%d,\"top_min\":%d,\"top_max\":%d}",
             g_setting.fans.auto_mode, g_setting.fans.top_speed, g_setting.fans.left_speed, has_side, MIN_FAN_TOP, MAX_FAN_TOP);
     fprintf(f, ",\"power\":{\"voltage\":%d,\"warning_type\":%d}", g_setting.power.voltage, g_setting.power.warning_type);
+    // goggle battery (whole pack and per cell, mV), minutes to the warning
+    // voltage (-1 unknown) and the top temperature sensor in tenths of a degree
+    fprintf(f, ",\"vitals\":{\"mv\":%d,\"cells\":%d,\"cell_mv\":%d,\"eta\":%d,\"temp\":%d}",
+            battery_get_millivolts(false), g_battery.type, battery_get_millivolts(true), battery_eta_get(),
+            g_temperature.top);
     pthread_mutex_unlock(&lvgl_mutex);
 
     fprintf(f, ",\"today\":{\"flights\":%d,\"seconds\":%ld,\"longest\":%ld}}\n", today.flights, today.seconds, today.longest);
@@ -450,6 +458,7 @@ static void *web_ctl_thread(void *arg) {
         if (ticks % 5 == 0) {
             flight_log_tick();
             page_wifi_flying_tick();
+            battery_eta_tick();
         }
         if (g_setting.record.web) {
             handle_requests();
