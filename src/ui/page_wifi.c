@@ -198,6 +198,19 @@ static void page_wifi_update_services() {
 
         fprintf(fp, "mkdir /var/log\n");
         fprintf(fp, "wpa_supplicant -Dnl80211 -iwlan0 -c/tmp/wpa_supplicant.conf&\n");
+        // Once there's an address, say so: a few gratuitous ARPs and a ping
+        // to the router, so the network and phones reach the goggles straight
+        // away instead of minutes later. The packet counts for the first
+        // 3 minutes go to /tmp/lumen_netlog for when that still goes wrong.
+        fprintf(fp, "(i=0; while [ $i -lt 36 ]; do "
+                    "ip=$(ifconfig wlan0 | sed -n 's/.*inet addr:\\([0-9.]*\\).*/\\1/p'); "
+                    "echo \"$(cut -d' ' -f1 /proc/uptime) ip=$ip rx=$(cat /sys/class/net/wlan0/statistics/rx_packets) "
+                    "tx=$(cat /sys/class/net/wlan0/statistics/tx_packets)\" >> /tmp/lumen_netlog; "
+                    "if [ -n \"$ip\" ] && [ -z \"$said\" ]; then said=1; "
+                    "arping -U -c 3 -I wlan0 $ip; "
+                    "gw=$(route -n | awk '$1==\"0.0.0.0\" {print $2; exit}'); "
+                    "[ -n \"$gw\" ] && arping -c 2 -I wlan0 $gw; fi; "
+                    "i=$((i+1)); sleep 5; done) >/dev/null 2>&1 &\n");
 
         if (!g_setting.wifi.dhcp) {
             fprintf(fp, "ifconfig wlan0 ");
