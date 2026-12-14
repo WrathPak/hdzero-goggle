@@ -28,6 +28,7 @@
 
 #include "core/msp_displayport.h"
 #include "core/app_state.h"
+#include "core/osd.h"
 #include "core/settings.h"
 #include "driver/hardware.h"
 #include "driver/rtc.h"
@@ -72,6 +73,22 @@ static bool live_audio_muted_for_dvr = false;
 static char dvr_race_label[REC_labelMAXLEN] = "";
 static time_t dvr_race_label_time = 0;
 
+// The current channel as a filename-safe tag ("R3", "F4", "L1"), or "" when
+// the source has no channel (AV in, HDMI).
+static void dvr_channel_label(char *out, size_t size) {
+    const char *name = "";
+    if (g_source_info.source == SOURCE_HDZERO)
+        name = channel2str(1, g_setting.source.hdzero_band == SETTING_SOURCES_HDZERO_BAND_LOWBAND,
+                           (uint8_t)(g_setting.scan.channel & 0x7F));
+    else if (g_source_info.source == SOURCE_AV_MODULE)
+        name = channel2str(0, 0, g_setting.source.analog_channel);
+    size_t n = 0;
+    for (; *name && n + 1 < size; name++)
+        if (isalnum((unsigned char)*name))
+            out[n++] = *name;
+    out[n] = 0;
+}
+
 static dvr_snapshot_t dvr_snapshot(void) {
     dvr_snapshot_t snapshot = {.record = g_setting.record, .camera = CAM_MODE,
         .source = g_source_info.source, .pal = g_hw_stat.av_pal[g_hw_stat.is_av_in],
@@ -87,6 +104,9 @@ static dvr_snapshot_t dvr_snapshot(void) {
         time(NULL) - dvr_race_label_time <= DVR_RACE_LABEL_TTL_S)
         snprintf(snapshot.label, sizeof(snapshot.label), "%s", dvr_race_label);
     pthread_mutex_unlock(&dvr_mutex);
+    // Date names carry the channel too: 20261214-162000-R3.mp4
+    if (snapshot.record.naming == SETTING_NAMING_DATE)
+        dvr_channel_label(snapshot.label, sizeof(snapshot.label));
     return snapshot;
 }
 

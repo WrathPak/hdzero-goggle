@@ -10,6 +10,7 @@
 #include "core/mdns.h"
 #include "ui/spectrum_calc.h"
 #include "core/flight_log.h"
+#include "record/rolling.h"
 #include <time.h>
 
 #include <arpa/inet.h>
@@ -250,7 +251,24 @@ static void test_flights(void) {
     CHECK(st.flights == 0 && st.seconds == 0);
 }
 
+// Loop recording only ever deletes names the recorder makes.
+static void test_rolling_names(void) {
+    CHECK(rolling_is_candidate("hdz_0014.mp4"));
+    CHECK(rolling_is_candidate("hdz_0014-Heat3.ts"));
+    CHECK(rolling_is_candidate("20261214-162000.mp4"));
+    CHECK(rolling_is_candidate("20261214-162000-R3.mp4"));
+    CHECK(rolling_is_candidate("20261214-162000-L8.TS"));
+    CHECK(!rolling_is_candidate("20261214-162000-.mp4"));
+    CHECK(!rolling_is_candidate("20261214-162000_R3.mp4"));
+    CHECK(!rolling_is_candidate("20261214-162000-R 3.mp4"));
+    CHECK(!rolling_is_candidate("20261214-162000-R3.jpg"));
+    CHECK(!rolling_is_candidate("2026121x-162000-R3.mp4"));
+    CHECK(!rolling_is_candidate("hot_20261214-162000-R3.mp4"));
+    CHECK(!rolling_is_candidate("holiday.mp4"));
+}
+
 int main(void) {
+    test_rolling_names();
     test_flights();
     test_spectrum();
     test_mdns();

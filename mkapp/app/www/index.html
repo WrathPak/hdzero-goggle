@@ -336,6 +336,7 @@ function renderSettings(){
     sw('Audio','record.audio',r.audio),
     sw('Record OSD','record.osd',r.osd),
     sw('Loop recording','record.rolling',r.rolling),
+    pick('Clip names',[['Numbers',0],['Date and channel',1],['Race label',2]],r.naming,v=>send('record.naming',v)),
     pick('Pilot logo',[['None',''],...r.logos.map(n=>[n.replace(/\.png$/i,''),n])],r.logo,v=>send('record.logo',v)),
     pick('Logo corner',[['Top left',0],['Top right',1],['Bottom left',2],['Bottom right',3]],r.logo_corner,v=>send('record.logo_corner',v)),
     item('Logo size',seg([['S',0],['M',1],['L',2]],r.logo_size,v=>send('record.logo_size',v))));

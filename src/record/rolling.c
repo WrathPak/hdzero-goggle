@@ -80,9 +80,22 @@ bool rolling_is_candidate(const char *name) {
         return (*p == '-') && ((p + 1) < dot);
     }
 
-    /* Date scheme: YYYYMMDD-HHMMSS.ext */
-    if ((size_t)(dot - name) == 15 && name[8] == '-') {
-        return rolling_all_digits(name, 8) && rolling_all_digits(name + 9, 6);
+    /* Date scheme: YYYYMMDD-HHMMSS.ext, or with the channel:
+     * YYYYMMDD-HHMMSS-<channel>.ext */
+    size_t const stem = (size_t)(dot - name);
+    if (stem >= 15 && name[8] == '-' && rolling_all_digits(name, 8) && rolling_all_digits(name + 9, 6)) {
+        if (stem == 15) {
+            return true;
+        }
+        if (name[15] != '-' || stem == 16) {
+            return false;
+        }
+        for (const char *p = name + 16; p < dot; p++) {
+            if (!isalnum((unsigned char)*p)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     return false;
