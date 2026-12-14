@@ -47,6 +47,10 @@ progress_bar_t progress_bar;
 static lv_obj_t *menu;
 static lv_obj_t *root_page;
 static lv_obj_t *sidebar_section; // section headers and one entry per page
+static lv_obj_t *key_hint;        // dial hints under the panel
+static lv_obj_t *key_hint_press;  // what a press does here
+static lv_obj_t *key_hint_hold;   // what a long press does here
+static void key_hint_create(void);
 
 /**
  * To contain all menu pages.
@@ -317,7 +321,7 @@ static void main_menu_create_header(lv_obj_t *section, const char *name) {
     lv_obj_set_style_text_color(label, THEME_WHITE, 0);
     lv_obj_set_style_text_opa(label, THEME_TEXT_TERTIARY, 0);
     lv_obj_set_style_text_letter_space(label, 1, 0);
-    lv_obj_set_style_pad_left(label, 16, 0);
+    lv_obj_set_style_pad_left(label, 12, 0);
     lv_obj_set_style_pad_top(label, THEME_TITLE_GAP, 0);
     lv_obj_set_style_pad_bottom(label, 4, 0);
 }
@@ -331,7 +335,7 @@ static lv_obj_t *main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_
     // One sidebar entry: a rounded row that lights up when its page is shown.
     lv_obj_t *cont = lv_menu_cont_create(section);
     lv_obj_set_size(cont, LV_PCT(100), THEME_SIDEBAR_ROW_H);
-    lv_obj_set_style_pad_hor(cont, 16, 0);
+    lv_obj_set_style_pad_hor(cont, 12, 0);
     lv_obj_set_style_pad_ver(cont, 0, 0);
     lv_obj_set_style_radius(cont, THEME_SIDEBAR_RADIUS, 0);
     lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, 0);
@@ -339,7 +343,7 @@ static lv_obj_t *main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_
     lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(cont, THEME_WHITE, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_PRESSED);
-    lv_obj_set_style_pad_column(cont, 12, 0);
+    lv_obj_set_style_pad_column(cont, 10, 0);
 
     // Colored icon tile.
     lv_obj_t *tile = lv_obj_create(cont);
@@ -444,7 +448,7 @@ void main_menu_init(void) {
     lv_obj_set_style_text_color(title, THEME_WHITE, 0);
     lv_obj_set_width(title, LV_PCT(100));
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_pad_left(title, 16, 0);
+    lv_obj_set_style_pad_left(title, 12, 0);
     lv_obj_set_style_pad_bottom(title, THEME_TITLE_GAP, 0);
 
     lv_obj_t *section = lv_menu_section_create(root_page);
@@ -509,6 +513,8 @@ void main_menu_init(void) {
     lv_event_send(sidebar_entries[0], LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(section, LV_OBJ_FLAG_SCROLLABLE);
 
+    key_hint_create();
+
     progress_bar.bar = lv_bar_create(lv_scr_act());
     lv_obj_set_size(progress_bar.bar, UI_MENU_PROG_BAR_SIZE);
     lv_obj_align(progress_bar.bar, LV_ALIGN_CENTER, 0, 0);
@@ -534,6 +540,69 @@ static void handle_bootup_action() {
     (*next_bootup_action++)->post_bootup_run_function(bootup_action_completed);
 }
 
+// One hint: a key chip ("Press") followed by what it does ("Select").
+static lv_obj_t *key_hint_add(const char *key, const char *action) {
+    lv_obj_t *item = lv_obj_create(key_hint);
+    lv_obj_remove_style_all(item);
+    lv_obj_set_size(item, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(item, 8, 0);
+
+    lv_obj_t *chip = lv_label_create(item);
+    lv_label_set_text(chip, _lang(key));
+    lv_obj_set_style_text_font(chip, THEME_FONT_CAPTION_EM, 0);
+    lv_obj_set_style_text_color(chip, THEME_WHITE, 0);
+    lv_obj_set_style_bg_color(chip, THEME_WHITE, 0);
+    lv_obj_set_style_bg_opa(chip, THEME_FILL_OPA - 6, 0);
+    lv_obj_set_style_radius(chip, 6, 0);
+    lv_obj_set_style_pad_hor(chip, 8, 0);
+    lv_obj_set_style_pad_ver(chip, 2, 0);
+
+    lv_obj_t *label = lv_label_create(item);
+    lv_label_set_text(label, _lang(action));
+    lv_obj_set_style_text_font(label, THEME_FONT_CAPTION, 0);
+    lv_obj_set_style_text_color(label, THEME_WHITE, 0);
+    lv_obj_set_style_text_opa(label, (lv_opa_t)200, 0);
+    return label;
+}
+
+static void key_hint_create(void) {
+    key_hint = lv_obj_create(lv_scr_act());
+    lv_obj_remove_style_all(key_hint);
+    lv_obj_set_size(key_hint, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(key_hint, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(key_hint, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(key_hint, THEME_STATUS_GAP + 8, 0);
+    lv_obj_clear_flag(key_hint, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(key_hint, LV_ALIGN_TOP_MID, 0, THEME_HINT_Y);
+
+    key_hint_add("Scroll", "Move");
+    key_hint_press = key_hint_add("Press", "Open");
+    key_hint_hold = key_hint_add("Hold", "Video");
+}
+
+// Show the hints with the menu, worded for where the dial is: in the sidebar a
+// long press leaves for video, inside a page it goes back to the sidebar.
+static void key_hint_sync(void) {
+    if (!key_hint)
+        return;
+    if (lv_obj_has_flag(menu, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_add_flag(key_hint, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_clear_flag(key_hint, LV_OBJ_FLAG_HIDDEN);
+
+    static int last = -1;
+    const int in_sidebar = (g_app_state == APP_STATE_MAINMENU);
+    if (in_sidebar != last) {
+        last = in_sidebar;
+        lv_label_set_text(key_hint_press, _lang(in_sidebar ? "Open" : "Select"));
+        lv_label_set_text(key_hint_hold, _lang(in_sidebar ? "Video" : "Back"));
+        lv_obj_align(key_hint, LV_ALIGN_TOP_MID, 0, THEME_HINT_Y);
+    }
+}
+
 void main_menu_update() {
     static uint32_t delta_ms = 0;
     uint32_t now_ms = time_ms();
@@ -550,6 +619,7 @@ void main_menu_update() {
         bootup_actions_fired = true;
         handle_bootup_action();
     }
+    key_hint_sync();
     delta_ms = now_ms;
 }
 
