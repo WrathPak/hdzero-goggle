@@ -240,6 +240,10 @@ void menu_nav(uint8_t key) {
     }
     lv_obj_t *entry = sidebar_entries[selected];
     lv_event_send(entry, LV_EVENT_CLICKED, NULL);
+    // The newly shown page fades in rather than cutting over.
+    lv_obj_t *page = lv_menu_get_cur_main_page(menu);
+    if (page)
+        lv_obj_fade_in(page, THEME_MOTION_PAGE, 0);
     // The sidebar holds more entries than fit the screen; keep the selected
     // entry visible (the sidebar is scrollable but nothing else scrolls it).
     // The first entry of a group brings its section header into view too.
@@ -328,6 +332,19 @@ static void main_menu_create_header(lv_obj_t *section, const char *name) {
 
 static lv_obj_t *main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_pack_t *pp,
                                         uint32_t tile_color, const char *symbol) {
+    // The selected entry's highlight eases in and out.
+    static const lv_style_prop_t highlight_props[] = {LV_STYLE_BG_OPA, 0};
+    static lv_style_transition_dsc_t highlight_trans;
+    static lv_style_t highlight_style;
+    static bool highlight_ready = false;
+    if (!highlight_ready) {
+        lv_style_transition_dsc_init(&highlight_trans, highlight_props, lv_anim_path_ease_out,
+                                     THEME_MOTION_FAST, 0, NULL);
+        lv_style_init(&highlight_style);
+        lv_style_set_transition(&highlight_style, &highlight_trans);
+        highlight_ready = true;
+    }
+
     LOGD("creating main menu entry %s", pp->name);
 
     pp->page = pp->create(menu, &pp->p_arr);
@@ -343,6 +360,8 @@ static lv_obj_t *main_menu_create_entry(lv_obj_t *menu, lv_obj_t *section, page_
     lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(cont, THEME_WHITE, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(cont, THEME_HIGHLIGHT_OPA, LV_STATE_PRESSED);
+    lv_obj_add_style(cont, &highlight_style, 0);
+    lv_obj_add_style(cont, &highlight_style, LV_STATE_CHECKED);
     lv_obj_set_style_pad_column(cont, 10, 0);
 
     // Colored icon tile.

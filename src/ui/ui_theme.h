@@ -49,6 +49,10 @@ LV_FONT_DECLARE(inter_semibold_36);
 #define THEME_ACCENT_EDIT    lv_color_hex(0x64D2FF) // a control being adjusted
 #define THEME_CONTROL        lv_color_hex(0x2C2C30) // opaque control fill
 
+// Motion. Kept short: the dial steps quickly and the goggle CPU is modest.
+#define THEME_MOTION_FAST    120 // ms, highlights moving between rows
+#define THEME_MOTION_PAGE    160 // ms, a page fading in
+
 #if defined(HDZBOXPRO)
 
 #define THEME_FONT_TITLE      (&inter_semibold_26)
